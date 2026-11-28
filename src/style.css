@@ -45,11 +45,16 @@ body.grabbing #scene { cursor: grabbing; }
 
 .overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at center, rgba(30,10,40,.55), rgba(0,0,0,.85)); backdrop-filter: blur(3px); }
 .overlay[hidden] { display: none; }
+#cardOverlay { transition: background 1s ease, backdrop-filter 1s ease; }
+#cardOverlay.handoff { background: transparent; backdrop-filter: blur(0px); transition: none; }
+#cardOverlay .close { transition: opacity .6s ease 1.1s; }
+#cardOverlay.handoff .close { opacity: 0; transition: none; }
+.card.anim .front, .card.anim .back { visibility: visible !important; transition: none !important; }
 
 .card-stage { perspective: 1600px; }
-.card { width: min(86vw, 400px); height: min(78vh, 660px); position: relative; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.2,.8,.2,1); transform: translateY(40vh) rotateX(50deg) rotateY(180deg) scale(.6); }
+.card { width: min(86vw, 400px, calc(76vh * 0.62)); height: min(76vh, 660px, calc(86vw / 0.62)); position: relative; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.2,.8,.2,1); transform: translateY(40vh) rotateX(50deg) rotateY(180deg) scale(.6); }
 .card.enter { transform: translateY(0) rotateX(0) rotateY(180deg) scale(1); transition: transform .7s cubic-bezier(.2,.8,.2,1); }
-.overlay:not([hidden]) .card-stage { animation: fadein .3s ease; }
+
 @keyframes fadein { from { opacity: 0; } }
 .card.enter.flipped { transform: rotateY(0deg); transition: transform 1s cubic-bezier(.3,.7,.2,1); }
 .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 16px; box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 40px rgba(160,100,255,.25); }
@@ -58,12 +63,8 @@ body.grabbing #scene { cursor: grabbing; }
 .card.flipped .front { visibility: visible; transition: visibility 0s .4s; }
 .card.flipped .back { visibility: hidden; transition: visibility 0s .4s; }
 .back { transform: rotateY(180deg); background: var(--plum); border: 3px solid var(--gold); padding: 14px; }
-.back-art { width: 100%; height: 100%; border: 1.5px solid var(--gold); border-radius: 9px; background:
-  radial-gradient(circle at 50% 50%, transparent 52px, var(--gold) 53px, var(--gold) 55px, transparent 56px),
-  radial-gradient(circle at 50% 50%, transparent 90px, rgba(228,184,92,.5) 91px, rgba(228,184,92,.5) 92px, transparent 93px),
-  repeating-conic-gradient(from 0deg at 50% 50%, rgba(228,184,92,.12) 0 6deg, transparent 6deg 15deg),
-  var(--plum); }
-.back-art::after { content: '☾'; display: grid; place-items: center; height: 100%; font-size: 84px; color: var(--gold); }
+.back { padding: 0 !important; overflow: hidden; }
+.back-art { width: 100%; height: 100%; border-radius: 13px; background: var(--card-back, #2b0f3a) center / 100% 100% no-repeat; }
 
 .front { background:
   radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.35), transparent 60%),

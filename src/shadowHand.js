@@ -152,7 +152,7 @@ export function createShadowHand(scene, camera) {
       curl = d < 0.02 ? 0.72 : 0.28;
       if (d < 0.02) {
         S.arrivedT += dt;
-        if (S.arrivedT > 0.25 && !S.card) {
+        if (S.arrivedT > 0.1 && !S.card) {
           // pinch the card and keep it fixed relative to the hand
           S.card = cardMesh;
           S.cardOffset.copy(cardMesh.position);
@@ -164,8 +164,8 @@ export function createShadowHand(scene, camera) {
     } else if (S.mode === 'carry') {
       wristT.set(0.07, -0.16, -0.42); camera.localToWorld(wristT);
       aimT.set(-0.05, 0.1, -1.2); camera.localToWorld(aimT);
-      rate = 4; curl = 0.72;
-      if (S.modeT > 0.85 && S.onDone) { const f = S.onDone; S.onDone = null; f(); }
+      rate = 6; curl = 0.72;
+      if (S.modeT > 0.5 && S.onDone) { const f = S.onDone; S.onDone = null; f(); }
     }
 
     const k = 1 - Math.exp(-rate * dt);
@@ -186,7 +186,7 @@ export function createShadowHand(scene, camera) {
       S.card.quaternion.copy(hand.quaternion).multiply(S.cardQ);
       if (S.mode === 'carry') {
         // raise the card up in front of your eyes, turned to face you
-        const k2 = Math.min(1, S.modeT / 0.7);
+        const k2 = Math.min(1, S.modeT / 0.62);
         const e = k2 * k2 * (3 - 2 * k2);
         tmp.set(0, -0.02, -0.33); camera.localToWorld(tmp);
         S.card.position.lerp(tmp, e);

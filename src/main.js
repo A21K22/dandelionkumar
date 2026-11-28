@@ -784,14 +784,24 @@ function takeCard() {
   state.phase = 'take';
   shadow.setMode('reach', {
     onDone: () => {
+      // measure where the held card is on screen, then hand it to the 2D card mid-motion
+      const corners = [[0, 0.09], [0, -0.09]].map(([x, z]) => {
+        const v = new THREE.Vector3(x, 0.0013, z);
+        cardMesh.localToWorld(v);
+        v.project(camera);
+        return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight];
+      });
+      const fromRect = {
+        cx: (corners[0][0] + corners[1][0]) / 2,
+        cy: (corners[0][1] + corners[1][1]) / 2,
+        h: Math.hypot(corners[0][0] - corners[1][0], corners[0][1] - corners[1][1]),
+      };
+      shadow.releaseCard();
+      cardMesh.visible = false;
       sfx.chime();
-      showCard(state.chosen);
+      showCard(state.chosen, { fromRect });
       state.phase = 'shown';
-      setTimeout(() => {
-        shadow.releaseCard();
-        cardMesh.visible = false;
-        shadow.setMode('hidden');
-      }, 250);
+      shadow.setMode('hidden');
     },
   });
 }
@@ -803,6 +813,8 @@ function onCardClosed() {
   cardMesh.quaternion.identity();
   camTo(headOnPose, 1.6, () => { state.phase = 'insert'; showPenny(); });
 }
+
+document.documentElement.style.setProperty('--card-back', `url(${T.cardBackCanvas().toDataURL()})`);
 
 initUI({
   onCardClosed,

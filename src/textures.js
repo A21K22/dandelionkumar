@@ -185,24 +185,40 @@ export function dialTexture() {
   return tex(c);
 }
 
-/** Back of a tarot card. */
-export function cardBackTexture() {
-  const [c, g] = canvas(256, 420);
+/** Back of a tarot card. Shared by the 3D card and the on-screen card so the handoff is invisible. */
+let _cardBackCanvas = null;
+export function cardBackCanvas() {
+  if (_cardBackCanvas) return _cardBackCanvas;
+  const [c, g] = canvas(512, 840);
+  const W = 512, H = 840, cx = W / 2, cy = H / 2;
+  g.fillStyle = '#2b0f3a'; g.fillRect(0, 0, W, H);
+  // sunburst rays
+  g.save(); g.translate(cx, cy);
+  for (let i = 0; i < 24; i++) {
+    g.rotate((Math.PI * 2) / 24);
+    g.fillStyle = 'rgba(214,166,74,0.13)';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-34, -700); g.lineTo(34, -700); g.closePath(); g.fill();
+  }
+  g.restore();
+  g.strokeStyle = '#d6a64a';
+  g.lineWidth = 10; g.strokeRect(14, 14, W - 28, H - 28);
+  g.lineWidth = 3; g.strokeRect(36, 36, W - 72, H - 72);
   g.fillStyle = '#2b0f3a';
-  g.fillRect(0, 0, 256, 420);
-  g.strokeStyle = '#d6a64a'; g.lineWidth = 6;
-  g.strokeRect(10, 10, 236, 400);
-  g.lineWidth = 2;
-  g.strokeRect(22, 22, 212, 376);
+  g.beginPath(); g.arc(cx, cy, 120, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 120, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(214,166,74,0.55)'; g.beginPath(); g.arc(cx, cy, 190, 0, Math.PI * 2); g.stroke();
   g.fillStyle = '#d6a64a';
-  g.font = '120px Georgia, serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('☾', 128, 210);
+  g.font = '170px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('☾', cx, cy + 6);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    g.beginPath(); g.arc(128 + Math.cos(a) * 85, 210 + Math.sin(a) * 85, 4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + Math.cos(a) * 155, cy + Math.sin(a) * 155, 6, 0, Math.PI * 2); g.fill();
   }
-  return tex(c);
+  _cardBackCanvas = c;
+  return c;
+}
+export function cardBackTexture() {
+  return tex(cardBackCanvas());
 }
 
 /** Subtle roughness noise for brass. */

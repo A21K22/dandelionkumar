@@ -42,15 +42,38 @@ let onClose = null;
 
 export function updateCounter() {}
 
-export function showCard(index, { fromMachine = true } = {}) {
+export function showCard(index, { fromMachine = true, fromRect = null } = {}) {
   const c = cards[index];
   seen.add(index);
   updateCounter();
   $('cardFront').innerHTML = cardFrontHTML(c);
   $('cardFront').scrollTop = 0;
   const card = $('card');
-  card.classList.remove('flipped', 'enter');
-  $('cardOverlay').hidden = false;
+  const overlay = $('cardOverlay');
+  card.classList.remove('flipped', 'enter', 'anim');
+  overlay.hidden = false;
+
+  if (fromRect) {
+    // Pick up exactly where the 3D card is in the hand: same spot, same size, back showing.
+    // Then rise, grow and turn over in one continuous motion.
+    overlay.classList.add('handoff');
+    card.style.transition = 'none';
+    card.classList.add('enter', 'flipped', 'anim');
+    const r = card.getBoundingClientRect();
+    const dx = fromRect.cx - (r.left + r.width / 2);
+    const dy = fromRect.cy - (r.top + r.height / 2);
+    const s0 = fromRect.h / r.height;
+    const sm = s0 + (1 - s0) * 0.5;
+    const a = card.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${s0}) rotateX(14deg) rotateY(180deg)` },
+      { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 30}px) scale(${sm}) rotateX(6deg) rotateY(160deg)`, offset: 0.3 },
+      { transform: `translate(0px, -8px) scale(${1.02}) rotateX(0deg) rotateY(-6deg)`, offset: 0.82 },
+      { transform: 'translate(0px, 0px) scale(1) rotateX(0deg) rotateY(0deg)' },
+    ], { duration: 1250, easing: 'cubic-bezier(.33,.0,.2,1)' });
+    requestAnimationFrame(() => overlay.classList.remove('handoff'));
+    a.onfinish = () => { card.style.transition = ''; card.classList.remove('anim'); };
+    return;
+  }
   void card.offsetWidth;
   card.classList.add('enter');
   setTimeout(() => card.classList.add('flipped'), fromMachine ? 650 : 50);
