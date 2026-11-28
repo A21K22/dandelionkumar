@@ -11,8 +11,11 @@ An interactive 3D fortune-telling machine from the Green Town penny arcade, buil
 - Scroll to lean in toward the witch. The ✦ button in the corner opens **The Deck**, which shows all 13 cards so a teacher can grade every one.
 - Built with [Three.js](https://threejs.org) and [Vite](https://vitejs.dev). Every model, texture and sound is generated in code, so there are no asset files.
 
+## The cards
+Each card shows its numeral, name, icon and the witch's fortune. **Explore** swells the purple emblem into a full-screen billowing cloth, with the icon at the top; that page will hold the card's explanation (it's blank for now).
+
 ## Filling in the cards
-Everything you write goes in **`src/cards.js`**.
+Everything you write goes in **`src/cards.js`**. Drawn icons (pin, ballot box, shoe) live in `src/icons.js`.
 - Replace each `[bracketed placeholder]` with your own work. Placeholders show up on the card with a dashed outline, so you can spot unfinished ones.
 - Start a line with `• ` to make it a bullet point.
 - Fill in `pages: 'pp. 12–14'` with the pages you used.

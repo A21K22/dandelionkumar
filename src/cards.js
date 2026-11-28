@@ -9,6 +9,10 @@
 //  image:  optional. Drop a picture in /public (e.g. map.jpg)
 //          and set image: "/map.jpg". Good for the map and blueprint.
 //  fortune: the witch's one-line fortune printed on the card.
+//  glyph:  a text symbol, or 'svg:pin' / 'svg:ballot' / 'svg:shoe' for a drawn icon (see icons.js).
+//
+//  The card itself shows only the numeral, name, icon and fortune.
+//  title/body/pages are for the Explore page.
 // ─────────────────────────────────────────────────────────────
 
 export const cards = [
@@ -16,7 +20,7 @@ export const cards = [
     numeral: 'I',
     name: 'The Cartographer',
     suit: 'Map',
-    glyph: '✦',
+    glyph: 'svg:pin',
     title: 'A Map of Green Town',
     fortune: 'You will find your way, even through the ravine.',
     body: [
@@ -50,7 +54,7 @@ export const cards = [
     numeral: 'III',
     name: 'The Census',
     suit: 'Math',
-    glyph: '∑',
+    glyph: 'svg:ballot',
     title: 'How Many People Live in Green Town?',
     fortune: 'You are one among thousands, and still you are counted.',
     body: [
@@ -156,7 +160,7 @@ export const cards = [
     numeral: 'X',
     name: 'The Runner',
     suit: 'Science',
-    glyph: '➶',
+    glyph: 'svg:shoe',
     title: 'Do the Tennis Shoes Make Douglas Faster?',
     fortune: 'Your feet will believe before your legs do.',
     body: [

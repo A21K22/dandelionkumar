@@ -1,4 +1,6 @@
 import { cards } from './cards.js';
+import { iconHTML } from './icons.js';
+import { openExplore, closeExplore, initExplore, isExploreOpen } from './explore.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -26,16 +28,16 @@ function cardFrontHTML(c) {
   return `
     <div class="front-inner">
       <div class="numeral">${esc(c.numeral)}</div>
-      <div class="emblem"><span>${esc(c.glyph)}</span></div>
-      <div class="arcana">${esc(c.name)}</div>
-      <div class="suit">${esc(c.suit)}</div>
-      <h3>${esc(c.title)}</h3>
-      <div class="fortune">“${esc(c.fortune)}”</div>
-      ${c.image ? `<img class="card-img" src="${esc(c.image)}" alt="${esc(c.title)}" />` : ''}
-      <div class="body">${renderBody(c.body)}</div>
-      <div class="pages">${esc(c.pages)}</div>
+      <div class="middle">
+        <div class="card-name">${esc(c.name)}</div>
+        <div class="emblem">${iconHTML(c.glyph)}</div>
+        <div class="fortune">“${esc(c.fortune)}”</div>
+      </div>
+      <button class="explore-btn" type="button">Explore</button>
     </div>`;
 }
+
+let current = 0;
 
 const seen = new Set();
 let onClose = null;
@@ -44,6 +46,7 @@ export function updateCounter() {}
 
 export function showCard(index, { fromMachine = true, fromRect = null } = {}) {
   const c = cards[index];
+  current = index;
   seen.add(index);
   updateCounter();
   $('cardFront').innerHTML = cardFrontHTML(c);
@@ -90,7 +93,7 @@ function renderDeck() {
   grid.innerHTML = cards.map((c, i) => `
     <button class="mini ${seen.has(i) ? 'seen' : ''}" data-i="${i}">
       <span class="mini-num">${esc(c.numeral)}</span>
-      <span class="mini-glyph">${esc(c.glyph)}</span>
+      <span class="mini-glyph">${iconHTML(c.glyph)}</span>
       <span class="mini-name">${esc(c.name)}</span>
       <span class="mini-title">${esc(c.title)}</span>
     </button>`).join('');
@@ -98,6 +101,11 @@ function renderDeck() {
 
 export function initUI({ onCardClosed, onSoundToggle }) {
   onClose = onCardClosed;
+  initExplore();
+  $('cardFront').addEventListener('click', (e) => {
+    if (!e.target.closest('.explore-btn')) return;
+    openExplore(cards[current], $('cardFront').querySelector('.emblem'));
+  });
   $('closeCard').addEventListener('click', hideCard);
   $('cardOverlay').addEventListener('click', (e) => { if (e.target.id === 'cardOverlay') hideCard(); });
   $('deckBtn').addEventListener('click', () => { renderDeck(); $('deckOverlay').hidden = false; });
@@ -114,7 +122,11 @@ export function initUI({ onCardClosed, onSoundToggle }) {
     $('soundBtn').classList.toggle('off', !on);
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { hideCard(); $('deckOverlay').hidden = true; }
+    if (e.key === 'Escape') {
+      if (isExploreOpen()) return; // the explore page handles its own Escape
+      if (!$('cardOverlay').hidden) hideCard();
+      $('deckOverlay').hidden = true;
+    }
   });
   updateCounter();
 }
@@ -128,5 +140,5 @@ export function setHint(text) {
   h.classList.remove('show');
   hintTimer = setTimeout(() => { h.textContent = text; h.classList.add('show'); }, h.textContent ? 600 : 0);
 }
-export function isOverlayOpen() { return !$('cardOverlay').hidden || !$('deckOverlay').hidden; }
+export function isOverlayOpen() { return !$('cardOverlay').hidden || !$('deckOverlay').hidden || isExploreOpen(); }
 export const seenCards = seen;
