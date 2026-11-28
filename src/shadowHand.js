@@ -104,6 +104,8 @@ export function createShadowHand(scene, camera) {
   // ─── motion ───
   const S = { mode: 'hidden', opacity: 0, curl: 0.2, arrivedT: 0, card: null, cardOffset: new THREE.Vector3(), cardQ: new THREE.Quaternion(), onDone: null, modeT: 0 };
   const dummy = new THREE.Object3D();
+  const faceQ = new THREE.Quaternion();
+  const faceRot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
   const wristT = new THREE.Vector3(), aimT = new THREE.Vector3(), tmp = new THREE.Vector3();
   const shoulder = new THREE.Vector3(), elbowP = new THREE.Vector3();
   const _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
@@ -160,10 +162,10 @@ export function createShadowHand(scene, camera) {
         }
       }
     } else if (S.mode === 'carry') {
-      wristT.set(0.05, -0.2, -0.85); camera.localToWorld(wristT);
-      aimT.set(0.0, 0.25, -1.8); camera.localToWorld(aimT);
-      rate = 3.2; curl = 0.72;
-      if (S.modeT > 0.75 && S.onDone) { const f = S.onDone; S.onDone = null; f(); }
+      wristT.set(0.07, -0.16, -0.42); camera.localToWorld(wristT);
+      aimT.set(-0.05, 0.1, -1.2); camera.localToWorld(aimT);
+      rate = 4; curl = 0.72;
+      if (S.modeT > 0.85 && S.onDone) { const f = S.onDone; S.onDone = null; f(); }
     }
 
     const k = 1 - Math.exp(-rate * dt);
@@ -182,6 +184,15 @@ export function createShadowHand(scene, camera) {
       S.card.position.copy(S.cardOffset);
       hand.localToWorld(S.card.position);
       S.card.quaternion.copy(hand.quaternion).multiply(S.cardQ);
+      if (S.mode === 'carry') {
+        // raise the card up in front of your eyes, turned to face you
+        const k2 = Math.min(1, S.modeT / 0.7);
+        const e = k2 * k2 * (3 - 2 * k2);
+        tmp.set(0, -0.02, -0.33); camera.localToWorld(tmp);
+        S.card.position.lerp(tmp, e);
+        faceQ.copy(camera.quaternion).multiply(faceRot);
+        S.card.quaternion.slerp(faceQ, e);
+      }
     }
 
     // arm: wrist → elbow (sagging) → shoulder

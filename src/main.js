@@ -38,11 +38,11 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020101);
-scene.fog = new THREE.Fog(0x020101, 3.2, 9.5);
+scene.fog = new THREE.Fog(0x030202, 4, 13);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.12;
+scene.environmentIntensity = 0.18;
 
 const FOV = 32;
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.05, 50);
@@ -82,10 +82,18 @@ function headOnPose() {
   const d = Math.max(dV, dH) * zoom;
   let cy = 0.34 - visH * 0.14 + visH / 2;
   cy = THREE.MathUtils.lerp(cy, 1.5, (1 - zoom) / 0.5);
-  const target = new THREE.Vector3(0.08, cy, 0);
-  return { pos: new THREE.Vector3(0.34, cy + 0.04, FRONT_Z + d), target };
+  const target = new THREE.Vector3(0.06, cy, 0);
+  return { pos: new THREE.Vector3(0.06, cy, FRONT_Z + d), target };
 }
-const cam = { mode: 'orbit', pos: new THREE.Vector3(), target: new THREE.Vector3(), from: null, to: null, t: 0, dur: 2.6, onDone: null };
+function coinPose() {
+  const target = new THREE.Vector3(-0.22, 0.645, FRONT_Z);
+  return { pos: target.clone().add(new THREE.Vector3(0, 0, 0.38)), target };
+}
+function slotPose() {
+  const target = new THREE.Vector3(0, 0.455, FRONT_Z + 0.05);
+  return { pos: target.clone().add(new THREE.Vector3(0, 0.34, 0.56)), target };
+}
+const cam = { anchor: null, mode: 'orbit', pos: new THREE.Vector3(), target: new THREE.Vector3(), from: null, to: null, t: 0, dur: 2.6, onDone: null };
 {
   const p = introPose();
   camera.position.copy(p.pos);
@@ -141,37 +149,54 @@ function mesh(geo, mat, pos, opts = {}) {
 }
 
 // ───────────────────────── room ─────────────────────────
-mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ map: T.floorTexture(), roughness: 0.6, color: 0x8a8a8a }),
+mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ map: T.floorTexture(), roughness: 0.5, color: 0xb0aaa4 }),
   [0, 0, 0], { rot: [-Math.PI / 2, 0, 0], cast: false });
-mesh(new THREE.PlaneGeometry(14, 6), new THREE.MeshStandardMaterial({ map: T.wallTexture(), roughness: 0.92, color: 0x777777 }),
+mesh(new THREE.PlaneGeometry(14, 6), new THREE.MeshStandardMaterial({ map: T.wallTexture(), roughness: 0.92, color: 0xa09a96 }),
   [0, 3, -1.4], { cast: false });
 mesh(new THREE.BoxGeometry(14, 0.9, 0.05), M.woodDark, [0, 0.45, -1.37], { cast: false });
 mesh(new THREE.BoxGeometry(14, 0.04, 0.08), M.woodDark, [0, 0.92, -1.36], { cast: false });
 
-// puddle under a leak, with ripples
-const PUDDLE = new THREE.Vector3(0.82, 0.003, 0.78);
-{
-  const g = new THREE.CircleGeometry(0.32, 96);
-  const p = g.attributes.position;
-  for (let i = 1; i < p.count; i++) {
-    const a = Math.atan2(p.getY(i), p.getX(i));
-    const k = 1 + Math.sin(a * 3 + 1) * 0.18 + Math.sin(a * 7) * 0.08;
-    p.setXY(i, p.getX(i) * k * 1.3, p.getY(i) * k * 0.8);
-  }
-  mesh(g, new THREE.MeshPhysicalMaterial({ color: 0x060606, roughness: 0.04, metalness: 0.1, clearcoat: 1, envMapIntensity: 3 }),
-    PUDDLE.toArray(), { rot: [-Math.PI / 2, 0, 0.4], cast: false });
-}
-const ripples = [];
-for (let i = 0; i < 4; i++) {
-  const m = mesh(new THREE.RingGeometry(0.92, 1, 64), new THREE.MeshBasicMaterial({ color: 0x9aa8b8, transparent: true, opacity: 0, depthWrite: false }),
-    [PUDDLE.x, PUDDLE.y + 0.002, PUDDLE.z], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+// a leaky ceiling: each drip lands somewhere new, leaving a ripple and a wet spot that slowly dries
+const ripples = [], wetSpots = [], splashes = [];
+const rippleMat = () => new THREE.MeshBasicMaterial({ color: 0x9aa8b8, transparent: true, opacity: 0, depthWrite: false });
+for (let i = 0; i < 6; i++) {
+  const m = mesh(new THREE.RingGeometry(0.9, 1, 64), rippleMat(), [0, 0.004, 0], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
   m.userData.t = 99;
   ripples.push(m);
 }
+for (let i = 0; i < 10; i++) {
+  const g = new THREE.CircleGeometry(0.1, 48);
+  const p = g.attributes.position;
+  for (let k = 1; k < p.count; k++) {
+    const a = Math.atan2(p.getY(k), p.getX(k));
+    const f = 1 + Math.sin(a * 3 + i) * 0.22 + Math.sin(a * 7 + i * 2) * 0.1;
+    p.setXY(k, p.getX(k) * f, p.getY(k) * f);
+  }
+  const m = mesh(g, new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0, envMapIntensity: 3, depthWrite: false }),
+    [0, 0.002, 0], { rot: [-Math.PI / 2, 0, 0], cast: false });
+  m.userData.t = 99;
+  wetSpots.push(m);
+}
+for (let i = 0; i < 8; i++) {
+  const m = mesh(new THREE.SphereGeometry(0.003, 8, 6), new THREE.MeshStandardMaterial({ color: 0xaabbcc, roughness: 0, metalness: 0.5 }), [0, -1, 0], { cast: false });
+  m.userData.v = new THREE.Vector3();
+  m.visible = false;
+  splashes.push(m);
+}
 const drop = mesh(new THREE.SphereGeometry(0.006, 12, 8), new THREE.MeshStandardMaterial({ color: 0xaabbcc, roughness: 0, metalness: 0.5 }),
-  [PUDDLE.x, 3, PUDDLE.z], { cast: false, scale: [1, 1.8, 1] });
+  [0, 3, 0], { cast: false, scale: [1, 1.8, 1] });
 drop.visible = false;
-const dripState = { next: 2.5, falling: false, y: 3, v: 0 };
+const dripState = { next: 2.5, falling: false, y: 3, v: 0, x: 0, z: 0, wet: 0 };
+function pickDripSpot() {
+  // somewhere on the floor in front of / beside the machine, never the same spot twice in a row
+  let x, z, tries = 0;
+  do {
+    x = -1.3 + Math.random() * 2.8;
+    z = 0.5 + Math.random() * 1.6;
+    tries++;
+  } while (tries < 10 && Math.hypot(x - dripState.x, z - dripState.z) < 0.5);
+  dripState.x = x; dripState.z = z;
+}
 
 // hanging fluorescent fixture above the machine
 const FLUORO_Y = 2.72;
@@ -237,7 +262,7 @@ const SLOT_Y = 0.46;
 mesh(new RoundedBoxGeometry(0.27, 0.085, 0.014, 2, 0.004), M.brass, [0, SLOT_Y, FRONT + 0.012]);
 mesh(new THREE.BoxGeometry(0.17, 0.014, 0.012), M.black, [0, SLOT_Y, FRONT + 0.016], { cast: false });
 mesh(new THREE.BoxGeometry(0.22, 0.008, 0.075), M.brass, [0, SLOT_Y - 0.03, FRONT + 0.045]);
-mesh(new THREE.BoxGeometry(0.22, 0.03, 0.006), M.brass, [0, SLOT_Y - 0.018, FRONT + 0.082]);
+mesh(new THREE.BoxGeometry(0.22, 0.012, 0.006), M.brass, [0, SLOT_Y - 0.027, FRONT + 0.082]);
 
 // brass crescent moon and stars on lower panel
 {
@@ -433,7 +458,25 @@ const shadow = createShadowHand(scene, camera);
 shadow.setViewport(window.innerHeight, FOV);
 
 // ───────────────────────── lights ─────────────────────────
-const hemi = new THREE.HemisphereLight(0x4a4660, 0x0a0504, 0.05);
+const hemi = new THREE.HemisphereLight(0x5a566e, 0x120a06, 0.05);
+const roomFill = new THREE.DirectionalLight(0x8c96b0, 0);
+roomFill.position.set(-3, 4, 4);
+scene.add(roomFill);
+// a far-off exit sign, the only other light in the arcade
+{
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1a0202'; g.fillRect(0, 0, 256, 96);
+  g.fillStyle = '#ff2a1a'; g.font = '700 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('EXIT', 128, 52);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.135), new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 1.1 }));
+  sign.position.set(-1.95, 2.35, -1.36);
+  scene.add(sign);
+  const exitLight = new THREE.PointLight(0xff3020, 0.35, 2.5, 2);
+  exitLight.position.set(-1.95, 2.2, -1.1);
+  scene.add(exitLight);
+}
 scene.add(hemi);
 const fluoro = new THREE.SpotLight(0xd2e4ff, 0, 7, 0.9, 0.8, 1.6);
 fluoro.position.set(0, FLUORO_Y - 0.04, 0.75);
@@ -498,7 +541,8 @@ function updateRoom(dt) {
   room.level = lvl;
   fluoro.intensity = 11 * lvl;
   tubeMat.emissiveIntensity = 2.2 * lvl;
-  hemi.intensity = 0.04 + 0.08 * lvl;
+  hemi.intensity = 0.05 + 0.22 * lvl;
+  roomFill.intensity = 0.12 * lvl;
   warm.intensity = 1.6 * lvl;
   rim.intensity = 0.8 * lvl;
   sfx.setBuzz(Math.min(1, lvl));
@@ -544,45 +588,80 @@ pennyBtn.addEventListener('click', () => {
   if (state.phase !== 'insert') return;
   state.phase = 'coin';
   setHint('');
-  controls.enabled = false;
-  const r = pennyBtn.getBoundingClientRect();
-  const fly = pennyBtn.cloneNode(true);
-  fly.removeAttribute('id');
-  fly.classList.add('penny-fly');
-  Object.assign(fly.style, { left: `${r.left}px`, top: `${r.top}px`, opacity: 1, transform: 'none', animation: 'none' });
-  document.body.appendChild(fly);
   pennyBtn.classList.remove('show');
-  setTimeout(() => { pennyBtn.hidden = true; }, 300);
-  const s = COIN_SLOT.clone().project(camera);
-  const tx = (s.x + 1) / 2 * window.innerWidth - (r.left + r.width / 2);
-  const ty = (1 - s.y) / 2 * window.innerHeight - (r.top + r.height / 2);
-  fly.animate([
-    { transform: 'translate(0,0) scale(1) rotateY(0deg)' },
-    { transform: `translate(${tx * 0.45}px, ${ty * 0.5 - 150}px) scale(0.7) rotateY(260deg)`, offset: 0.5 },
-    { transform: `translate(${tx}px, ${ty}px) scale(0.12) rotateY(450deg)`, opacity: 0.85 },
-  ], { duration: 1150, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'forwards' }).onfinish = () => {
-    fly.remove();
-    sfx.clink();
-    state.coinFlash = 1;
-    setTimeout(() => {
-      if (cam.mode === 'fixed') ready();
-      else startPan();
-    }, 900);
-  };
+  setTimeout(() => { pennyBtn.hidden = true; }, 600);
+  const first = cam.mode === 'orbit';
+  camTo(coinPose, first ? 2.4 : 1.5, () => {
+    insertCoin3D(() => {
+      setTimeout(() => camTo(headOnPose, first ? 2.6 : 1.6, ready), 650);
+    });
+  });
 });
 
-function startPan() {
-  state.phase = 'pan';
+function camTo(anchor, dur, onDone) {
+  cam.from = cam.mode === 'orbit'
+    ? { pos: camera.position.clone(), target: controls.target.clone() }
+    : { pos: cam.pos.clone(), target: cam.target.clone() };
   controls.enabled = false;
   cam.mode = 'tween';
+  cam.anchor = anchor;
   cam.t = 0;
-  cam.dur = 2.8;
-  cam.from = { pos: camera.position.clone(), target: controls.target.clone() };
-  cam.onDone = ready;
+  cam.dur = dur;
+  cam.onDone = onDone || null;
 }
 function ready() {
   state.phase = 'ready';
   setHint('Pull the lever');
+}
+
+// ───────────────────────── 3D penny ─────────────────────────
+const coin = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(100, 90, 10, 128, 128, 128);
+  grd.addColorStop(0, '#f2a46c'); grd.addColorStop(0.6, '#b4602d'); grd.addColorStop(1, '#6a3014');
+  g.fillStyle = grd; g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#7a3a18'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#5a2810'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '600 30px Cinzel, Georgia, serif'; g.fillText('ONE', 128, 92);
+  g.font = '700 46px Cinzel, Georgia, serif'; g.fillText('CENT', 128, 136);
+  g.font = '600 22px Cinzel, Georgia, serif'; g.fillText('1928', 128, 178);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  tx.center.set(0.5, 0.5); tx.rotation = Math.PI / 2;
+  const face = new THREE.MeshStandardMaterial({ map: tx, metalness: 0.85, roughness: 0.38 });
+  const edge = new THREE.MeshStandardMaterial({ color: 0xa8582a, metalness: 0.9, roughness: 0.4 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, 0.0016, 48), [edge, face, face]);
+  m.visible = false;
+  scene.add(m);
+  return m;
+})();
+const coinAnim = { t: -1, onDone: null };
+function insertCoin3D(onDone) {
+  coinAnim.t = 0;
+  coinAnim.onDone = onDone;
+  coin.visible = true;
+}
+function updateCoin(dt) {
+  if (coinAnim.t < 0) return;
+  coinAnim.t += dt;
+  const t = coinAnim.t;
+  const slot = COIN_SLOT;
+  if (t < 0.9) {
+    // float up into view face-first, then turn edge-on to the slit
+    const e = easeInOut(Math.min(1, t / 0.9));
+    coin.position.set(slot.x + (1 - e) * 0.03, slot.y - (1 - e) * 0.09, slot.z + 0.02 + (1 - e) * 0.16);
+    coin.rotation.set(Math.PI / 2, 0, 0);
+    coin.rotateZ(e * Math.PI / 2);
+  } else if (t < 1.25) {
+    const e = (t - 0.9) / 0.35;
+    coin.position.set(slot.x, slot.y, slot.z + 0.02 - e * e * 0.04);
+  } else {
+    coin.visible = false;
+    coinAnim.t = -1;
+    sfx.clink();
+    state.coinFlash = 1;
+    if (coinAnim.onDone) { const f = coinAnim.onDone; coinAnim.onDone = null; f(); }
+  }
 }
 
 // ───────────────────────── input ─────────────────────────
@@ -657,7 +736,7 @@ canvasEl.addEventListener('pointerup', endDrag);
 canvasEl.addEventListener('pointercancel', endDrag);
 
 window.addEventListener('wheel', (e) => {
-  if (cam.mode !== 'fixed' || isOverlayOpen()) return;
+  if (cam.mode !== 'fixed' || cam.anchor !== headOnPose || isOverlayOpen()) return;
   zoom = THREE.MathUtils.clamp(zoom + e.deltaY * 0.0007, 0.5, 1);
 }, { passive: true });
 
@@ -722,7 +801,7 @@ function onCardClosed() {
   state.mlTarget = 0;
   cardMesh.position.set(0, SLOT_Y, FRONT - 0.12);
   cardMesh.quaternion.identity();
-  setTimeout(() => { state.phase = 'insert'; showPenny(); }, 1200);
+  camTo(headOnPose, 1.6, () => { state.phase = 'insert'; showPenny(); });
 }
 
 initUI({
@@ -746,21 +825,17 @@ function updateCamera(dt, t) {
   }
   if (cam.mode === 'tween') {
     cam.t += dt / cam.dur;
-    const to = headOnPose();
+    const to = cam.anchor();
     const e = easeInOut(Math.min(1, cam.t));
     cam.pos.lerpVectors(cam.from.pos, to.pos, e);
     cam.target.lerpVectors(cam.from.target, to.target, e);
-    // swing through a slight arc rather than a straight line
-    cam.pos.x += Math.sin(e * Math.PI) * 0.25;
     if (cam.t >= 1) { cam.mode = 'fixed'; if (cam.onDone) { const f = cam.onDone; cam.onDone = null; f(); } }
   } else {
-    const to = headOnPose();
+    const to = cam.anchor();
     const k = 1 - Math.exp(-dt * 4);
     cam.pos.lerp(to.pos, k);
     cam.target.lerp(to.target, k);
   }
-  pointerSmooth.lerp(pointer, 1 - Math.exp(-dt * 2.5));
-  const par = cam.mode === 'fixed' ? 1 : 0;
   shake.amp *= Math.exp(-dt * 4.5);
   shakeOff.set(
     (Math.sin(t * 91) + Math.sin(t * 57.3)) * 0.5,
@@ -768,30 +843,41 @@ function updateCamera(dt, t) {
     0,
   ).multiplyScalar(shake.amp);
   camera.position.copy(cam.pos);
-  camera.position.x += pointerSmooth.x * 0.07 * par + shakeOff.x;
-  camera.position.y += pointerSmooth.y * 0.04 * par + shakeOff.y;
+  camera.position.x += shakeOff.x;
+  camera.position.y += shakeOff.y;
   lookAtV.copy(cam.target).addScaledVector(shakeOff, 0.4);
   camera.lookAt(lookAtV);
-  camera.rotation.z += shakeOff.x * 0.6;
+  if (shake.amp > 0.0005) camera.rotation.z += shakeOff.x * 0.6;
 }
 
 function updateDrips(dt) {
   dripState.next -= dt;
   if (dripState.next <= 0 && !dripState.falling) {
+    pickDripSpot();
     dripState.falling = true; dripState.y = 3.2; dripState.v = 0;
     drop.visible = true;
   }
   if (dripState.falling) {
     dripState.v += 9.8 * dt;
     dripState.y -= dripState.v * dt;
-    drop.position.set(PUDDLE.x, dripState.y, PUDDLE.z);
-    if (dripState.y <= PUDDLE.y) {
+    drop.position.set(dripState.x, dripState.y, dripState.z);
+    if (dripState.y <= 0.004) {
       dripState.falling = false;
       drop.visible = false;
       dripState.next = 1.6 + Math.random() * 3.6;
       if (state.phase !== 'gate') sfx.drip();
       const r = ripples.find((x) => x.userData.t > 1.5) || ripples[0];
-      r.userData.t = 0;
+      r.userData.t = 0; r.position.set(dripState.x, 0.004, dripState.z);
+      const w = wetSpots.reduce((a, b) => (b.userData.t > a.userData.t ? b : a));
+      w.userData.t = 0; w.position.set(dripState.x, 0.002 + Math.random() * 0.0005, dripState.z);
+      w.rotation.z = Math.random() * Math.PI * 2;
+      const sc = 0.5 + Math.random() * 0.6; w.scale.set(sc, sc, sc);
+      splashes.forEach((sp) => {
+        sp.visible = true;
+        sp.position.set(dripState.x, 0.01, dripState.z);
+        const a = Math.random() * Math.PI * 2, v = 0.2 + Math.random() * 0.35;
+        sp.userData.v.set(Math.cos(a) * v, 0.6 + Math.random() * 0.5, Math.sin(a) * v);
+      });
     }
   }
   for (const r of ripples) {
@@ -800,6 +886,17 @@ function updateDrips(dt) {
     const s = 0.01 + p * 0.16;
     r.scale.set(s, s, s);
     r.material.opacity = p < 1.5 ? 0.35 * (1 - p / 1.5) * (0.3 + room.level * 0.7) : 0;
+  }
+  for (const w of wetSpots) {
+    w.userData.t += dt;
+    const p = w.userData.t;
+    w.material.opacity = p < 0.3 ? p / 0.3 * 0.85 : Math.max(0, 0.85 * (1 - (p - 0.3) / 14));
+  }
+  for (const sp of splashes) {
+    if (!sp.visible) continue;
+    sp.userData.v.y -= 9.8 * dt;
+    sp.position.addScaledVector(sp.userData.v, dt);
+    if (sp.position.y < 0) sp.visible = false;
   }
 }
 
@@ -810,6 +907,7 @@ function tick() {
 
   updateRoom(dt);
   updateDrips(dt);
+  updateCoin(dt);
 
   // lever spring
   if (state.phase !== 'drag') {
@@ -830,6 +928,7 @@ function tick() {
     state.dial = THREE.MathUtils.lerp(state.dialFrom, state.dialTo, easeOut(p));
     const slot = Math.round(state.dial / SLOT);
     if (slot !== state.dialLastSlot) { sfx.tick(); state.dialLastSlot = slot; }
+    if (p > 0.72 && cam.anchor !== slotPose) camTo(slotPose, 1.3);
     if (p >= 1) {
       state.phase = 'dispense';
       state.seqT = 0;
@@ -843,7 +942,7 @@ function tick() {
     cardMesh.position.set(0, SLOT_Y - e * 0.012, FRONT - 0.12 + e * 0.27);
     cardMesh.rotation.set(e * 0.12, 0, 0);
     cardMesh.material[2].emissiveIntensity = 0.8 * Math.sin(p * Math.PI);
-    if (p >= 1) setTimeout(takeCard, 350), (state.phase = 'waitTake');
+    if (p >= 1) setTimeout(takeCard, 600), (state.phase = 'waitTake');
   }
   needle.rotation.z = -state.dial;
 
@@ -894,4 +993,4 @@ window.addEventListener('resize', () => {
 tick();
 
 // for automated testing
-window.__tarot = { state, startFortune, cards, knob, camera, cardMesh, cam, room, shadow };
+window.__tarot = { coinAnim, state, startFortune, cards, knob, camera, cardMesh, cam, room, shadow };
