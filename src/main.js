@@ -32,7 +32,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.85;
+renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -108,13 +108,13 @@ const M = {
   wood: new THREE.MeshPhysicalMaterial({ map: T.woodTexture([70, 30, 14]), roughness: 0.45, clearcoat: 0.7, clearcoatRoughness: 0.18 }),
   woodDark: new THREE.MeshPhysicalMaterial({ map: T.woodTexture([52, 22, 10], 19), roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
   lacquer: new THREE.MeshPhysicalMaterial({ color: 0x33080c, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12 }),
-  brass: new THREE.MeshStandardMaterial({ color: 0xb8902e, metalness: 1, roughness: 0.42, roughnessMap: scratch }),
+  brass: new THREE.MeshStandardMaterial({ color: 0xb08a30, metalness: 0.9, roughness: 0.58, roughnessMap: scratch }),
   brassDark: new THREE.MeshStandardMaterial({ color: 0x8a6420, metalness: 1, roughness: 0.42 }),
   chrome: new THREE.MeshStandardMaterial({ color: 0xa8a8a8, metalness: 1, roughness: 0.24 }),
   black: new THREE.MeshStandardMaterial({ color: 0x050403, roughness: 0.8 }),
   knob: new THREE.MeshPhysicalMaterial({ color: 0xb00d12, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
   glass: new THREE.MeshPhysicalMaterial({
-    color: 0xffffff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.045,
+    color: 0xffffff, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.045, specularIntensity: 0.35,
     envMapIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide,
   }),
   velvet: new THREE.MeshPhysicalMaterial({ color: 0x35104a, roughness: 0.95, sheen: 1, sheenColor: new THREE.Color(0xb27bd6), sheenRoughness: 0.45 }),
@@ -201,8 +201,9 @@ function pickDripSpot() {
 // hanging fluorescent fixture above the machine
 const FLUORO_Y = 2.72;
 mesh(new THREE.BoxGeometry(1.25, 0.05, 0.15), new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.55, metalness: 0.6 }), [0, FLUORO_Y + 0.03, 0.75]);
-const tubeMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, emissive: 0xdcecff, emissiveIntensity: 0, roughness: 0.3 });
+const tubeMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, emissive: 0xffe6a8, emissiveIntensity: 0, roughness: 0.6 });
 mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.16, 24), tubeMat, [0, FLUORO_Y, 0.75], { rot: [0, 0, Math.PI / 2], cast: false });
+mesh(new THREE.BoxGeometry(1.2, 0.012, 0.13), new THREE.MeshStandardMaterial({ color: 0x3a3428, emissive: 0xffe6a8, emissiveIntensity: 0.15, transparent: true, opacity: 0.85, roughness: 0.9 }), [0, FLUORO_Y - 0.03, 0.75], { cast: false });
 for (const sx of [-0.5, 0.5]) {
   mesh(new THREE.CylinderGeometry(0.004, 0.004, 2, 6), M.black, [sx, FLUORO_Y + 1.05, 0.75], { cast: false });
   mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 12), M.brassDark, [sx * 1.16, FLUORO_Y, 0.75], { rot: [0, 0, Math.PI / 2], cast: false });
@@ -458,9 +459,9 @@ const shadow = createShadowHand(scene, camera);
 shadow.setViewport(window.innerHeight, FOV);
 
 // ───────────────────────── lights ─────────────────────────
-const hemi = new THREE.HemisphereLight(0x5a566e, 0x120a06, 0.05);
-const roomFill = new THREE.DirectionalLight(0x8c96b0, 0);
-roomFill.position.set(-3, 4, 4);
+const hemi = new THREE.HemisphereLight(0xffd98a, 0x3a2208, 0.1);
+const roomFill = new THREE.DirectionalLight(0xffcf7a, 0);
+roomFill.position.set(-3, 3, 5);
 scene.add(roomFill);
 // a far-off exit sign, the only other light in the arcade
 {
@@ -478,18 +479,35 @@ scene.add(roomFill);
   scene.add(exitLight);
 }
 scene.add(hemi);
-const fluoro = new THREE.SpotLight(0xd2e4ff, 0, 7, 0.9, 0.8, 1.6);
-fluoro.position.set(0, FLUORO_Y - 0.04, 0.75);
-fluoro.target.position.set(0, 0.8, 0.1);
+const fluoro = new THREE.SpotLight(0xffe4a8, 0, 8, 1.0, 1.0, 1.6);
+fluoro.position.set(0, FLUORO_Y - 0.05, 0.75);
+fluoro.target.position.set(0, 0.6, 0.9);
 fluoro.castShadow = true;
 fluoro.shadow.mapSize.set(2048, 2048);
 fluoro.shadow.bias = -0.0004;
 fluoro.shadow.normalBias = 0.02;
 scene.add(fluoro, fluoro.target);
-const warm = new THREE.SpotLight(0xffb070, 0, 9, 0.45, 0.8, 2);
+const warm = new THREE.SpotLight(0xffc878, 0, 9, 0.5, 0.8, 2);
 warm.position.set(1.8, 2.6, 3.2);
 warm.target.position.set(0, 1.0, 0);
 scene.add(warm, warm.target);
+const witchLight = new THREE.SpotLight(0xffd690, 0, 6, 0.3, 0.75, 2);
+witchLight.position.set(0.35, 1.9, 2.0);
+witchLight.target.position.set(0, 1.42, -0.12);
+witchLight.castShadow = true;
+witchLight.shadow.mapSize.set(1024, 1024);
+witchLight.shadow.bias = -0.0006;
+witchLight.shadow.normalBias = 0.01;
+scene.add(witchLight, witchLight.target);
+// warm washes so the room itself glows a dim, dusty yellow
+const washes = [];
+for (const [px, tx] of [[-2.2, -2.0], [2.4, 2.1], [0, 0]]) {
+  const w = new THREE.SpotLight(0xffc860, 0, 10, 0.75, 1, 1.4);
+  w.position.set(px, 2.6, 3.4);
+  w.target.position.set(tx, px === 0 ? 0 : 1.2, px === 0 ? 1.2 : -1.4);
+  scene.add(w, w.target);
+  washes.push(w);
+}
 const rim = new THREE.PointLight(0x7a40c0, 0, 5, 2);
 rim.position.set(-0.9, 2.2, -1.0);
 scene.add(rim);
@@ -503,7 +521,7 @@ scene.add(marqueeGlow);
 // ───────────────────────── post-processing ─────────────────────────
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.38, 0.55, 0.93);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.3, 0.5, 0.96);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -539,11 +557,13 @@ function updateRoom(dt) {
     lvl *= 0.97 + Math.sin(performance.now() * 0.05) * 0.015 + Math.random() * 0.015;
   }
   room.level = lvl;
-  fluoro.intensity = 11 * lvl;
-  tubeMat.emissiveIntensity = 2.2 * lvl;
-  hemi.intensity = 0.05 + 0.22 * lvl;
-  roomFill.intensity = 0.12 * lvl;
-  warm.intensity = 1.6 * lvl;
+  fluoro.intensity = 7 * lvl;
+  tubeMat.emissiveIntensity = 0.9 * lvl;
+  hemi.intensity = 0.15 + 0.7 * lvl;
+  washes.forEach((w, i) => { w.intensity = (i === 2 ? 2.2 : 4.5) * lvl; });
+  roomFill.intensity = 0.45 * lvl;
+  warm.intensity = 4 * lvl;
+  witchLight.intensity = 3.2 * lvl;
   rim.intensity = 0.8 * lvl;
   sfx.setBuzz(Math.min(1, lvl));
 }
