@@ -218,3 +218,107 @@ export function scratchTexture() {
   }
   return tex(c, { repeat: [2, 2], srgb: false });
 }
+
+/** Aged skin: mottled color map + wrinkle/pore bump map. */
+export function skinTextures() {
+  const S = 1024;
+  const [c, g] = canvas(S, S);
+  const [b, bg] = canvas(S, S);
+  const r = rand(23);
+  g.fillStyle = '#c9b597'; g.fillRect(0, 0, S, S);
+  bg.fillStyle = '#808080'; bg.fillRect(0, 0, S, S);
+  // blotches and age spots
+  for (let i = 0; i < 900; i++) {
+    const x = r() * S, y = r() * S, rad = 4 + r() * 40;
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    const tone = r();
+    const col = tone < 0.45 ? '120,90,60' : tone < 0.75 ? '150,150,110' : '190,120,110';
+    grd.addColorStop(0, `rgba(${col},${0.05 + r() * 0.12})`);
+    grd.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = grd; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = `rgba(90,60,35,${0.15 + r() * 0.25})`;
+    g.beginPath(); g.arc(r() * S, r() * S, 1 + r() * 4, 0, Math.PI * 2); g.fill();
+  }
+  // fine veins
+  g.strokeStyle = 'rgba(110,90,140,0.08)';
+  for (let i = 0; i < 60; i++) {
+    g.lineWidth = 0.6 + r();
+    let x = r() * S, y = r() * S;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 8; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 40; g.lineTo(x, y); }
+    g.stroke();
+  }
+  // bump: pores + crisscross wrinkles
+  for (let i = 0; i < 40000; i++) {
+    bg.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.12})`;
+    bg.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2);
+  }
+  for (let i = 0; i < 700; i++) {
+    const x = r() * S, y = r() * S, len = 10 + r() * 50, a = (r() - 0.5) * 0.7 + (r() < 0.3 ? Math.PI / 2 : 0);
+    bg.strokeStyle = `rgba(0,0,0,${0.08 + r() * 0.2})`;
+    bg.lineWidth = 0.7 + r() * 1.4;
+    bg.beginPath(); bg.moveTo(x, y);
+    bg.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (r() - 0.5) * 8, y + Math.sin(a) * len * 0.5 + (r() - 0.5) * 8, x + Math.cos(a) * len, y + Math.sin(a) * len);
+    bg.stroke();
+  }
+  const map = tex(c);
+  const bump = tex(b, { srgb: false });
+  return { map, bump };
+}
+
+/** Eyeball texture laid out in latitude bands so the iris sits on the sphere's pole. */
+export function eyeTextures() {
+  const W = 128, H = 256;
+  const [c, g] = canvas(W, H);
+  const [e, eg] = canvas(W, H);
+  const r = rand(41);
+  g.fillStyle = '#ddd3b8'; g.fillRect(0, 0, W, H);
+  eg.fillStyle = '#000'; eg.fillRect(0, 0, W, H);
+  // bloodshot veins creeping toward the iris
+  for (let i = 0; i < 40; i++) {
+    g.strokeStyle = `rgba(150,40,40,${0.15 + r() * 0.3})`;
+    g.lineWidth = 0.5 + r();
+    let x = r() * W, y = H;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 10; y -= 15 + r() * 20; g.lineTo(x, y); }
+    g.stroke();
+  }
+  const PUP = 20, IRIS = 66, LIMB = 72;
+  for (let x = 0; x < W; x++) {
+    const v = 0.6 + r() * 0.4;
+    const grd = g.createLinearGradient(0, PUP, 0, IRIS);
+    grd.addColorStop(0, `rgb(${60 * v},${110 * v},${40 * v})`);
+    grd.addColorStop(0.5, `rgb(${150 * v},${140 * v},${50 * v})`);
+    grd.addColorStop(1, `rgb(${70 * v},${90 * v},${35 * v})`);
+    g.fillStyle = grd; g.fillRect(x, PUP, 1, IRIS - PUP);
+    eg.fillStyle = `rgb(${40 * v},${255 * v},${120 * v})`; eg.fillRect(x, PUP, 1, IRIS - PUP);
+  }
+  g.fillStyle = '#050403'; g.fillRect(0, 0, W, PUP);
+  const lg = g.createLinearGradient(0, IRIS, 0, LIMB + 6);
+  lg.addColorStop(0, 'rgba(20,20,10,1)'); lg.addColorStop(1, 'rgba(20,20,10,0)');
+  g.fillStyle = lg; g.fillRect(0, IRIS, W, LIMB + 6 - IRIS);
+  return { map: tex(c), emissive: tex(e) };
+}
+
+/** Fine woven-fabric bump. */
+export function fabricBump(seed = 31) {
+  const [c, g] = canvas(512, 512);
+  const r = rand(seed);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 512; y += 3) { g.fillStyle = `rgba(0,0,0,${0.06 + r() * 0.06})`; g.fillRect(0, y, 512, 1); }
+  for (let x = 0; x < 512; x += 3) { g.fillStyle = `rgba(255,255,255,${0.04 + r() * 0.05})`; g.fillRect(x, 0, 1, 512); }
+  for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.15})`; g.fillRect(r() * 512, r() * 512, 2, 2); }
+  return tex(c, { srgb: false, repeat: [6, 6] });
+}
+
+/** Soft round sprite for smoke. */
+export function smokeSprite() {
+  const [c, g] = canvas(64, 64);
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  return tex(c, { srgb: false });
+}

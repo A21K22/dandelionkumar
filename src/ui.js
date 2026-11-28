@@ -40,9 +40,7 @@ function cardFrontHTML(c) {
 const seen = new Set();
 let onClose = null;
 
-export function updateCounter() {
-  $('counter').textContent = `Fortunes revealed · ${seen.size} / ${cards.length}`;
-}
+export function updateCounter() {}
 
 export function showCard(index, { fromMachine = true } = {}) {
   const c = cards[index];
@@ -90,7 +88,7 @@ export function initUI({ onCardClosed, onSoundToggle }) {
   });
   $('soundBtn').addEventListener('click', () => {
     const on = onSoundToggle();
-    $('soundBtn').textContent = `Sound: ${on ? 'on' : 'off'}`;
+    $('soundBtn').classList.toggle('off', !on);
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { hideCard(); $('deckOverlay').hidden = true; }
@@ -98,6 +96,14 @@ export function initUI({ onCardClosed, onSoundToggle }) {
   updateCounter();
 }
 
-export function setHint(text) { $('hint').textContent = text; }
+let hintTimer = null;
+export function setHint(text) {
+  const h = $('hint');
+  clearTimeout(hintTimer);
+  if (!text) { h.classList.remove('show'); return; }
+  if (h.textContent === text && h.classList.contains('show')) return;
+  h.classList.remove('show');
+  hintTimer = setTimeout(() => { h.textContent = text; h.classList.add('show'); }, h.textContent ? 600 : 0);
+}
 export function isOverlayOpen() { return !$('cardOverlay').hidden || !$('deckOverlay').hidden; }
 export const seenCards = seen;

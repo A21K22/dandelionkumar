@@ -3,28 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Tarot Witch · Dandelion Wine</title>
+  <title>The Tarot Witch</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔮</text></svg>" />
 </head>
 <body>
   <canvas id="scene"></canvas>
-
-  <header class="title">
-    <div class="eyebrow">Green Town Penny Arcade · Summer 1928</div>
-    <h1>The Tarot Witch</h1>
-    <div class="sub">Thirteen logical fortunes from Ray Bradbury’s <em>Dandelion Wine</em></div>
-  </header>
+  <div id="shake-vignette"></div>
 
   <div class="hud">
-    <div id="hint" class="hint">Grab the red knob and pull the lever all the way down</div>
-    <div class="row">
-      <span id="counter" class="counter">Fortunes revealed · 0 / 13</span>
-      <button id="deckBtn" class="btn">The Deck</button>
-      <button id="soundBtn" class="btn" aria-label="Toggle sound">Sound: on</button>
-    </div>
+    <div id="hint" class="hint"></div>
+    <button id="penny" class="penny" hidden aria-label="Insert a coin">
+      <span class="penny-ring"><span class="penny-top">ONE</span><span class="penny-mid">CENT</span><span class="penny-yr">1928</span></span>
+    </button>
   </div>
 
-  <div id="loading" class="loading"><div>The witch is waking…</div></div>
+  <div class="corner">
+    <button id="deckBtn" class="icon-btn" title="The Deck" aria-label="The Deck">✦</button>
+    <button id="soundBtn" class="icon-btn" title="Sound" aria-label="Toggle sound">♪</button>
+  </div>
+
+  <div id="gate" class="gate"><span>enter</span></div>
 
   <!-- Card reveal -->
   <div id="cardOverlay" class="overlay" hidden>
@@ -41,7 +39,6 @@
   <div id="deckOverlay" class="overlay" hidden>
     <div class="deck-panel">
       <h2>The Deck</h2>
-      <p class="deck-sub">All thirteen fortunes. Faded cards have not been dealt yet.</p>
       <div id="deckGrid" class="deck-grid"></div>
       <button id="closeDeck" class="btn">Close</button>
     </div>

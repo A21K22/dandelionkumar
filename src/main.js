@@ -16,6 +16,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { cards } from './cards.js';
 import { sfx } from './audio.js';
 import { initUI, showCard, setHint, isOverlayOpen, seenCards } from './ui.js';
+import { buildWitch } from './witch.js';
+import { createShadowHand } from './shadowHand.js';
 import * as T from './textures.js';
 
 await Promise.all([
@@ -30,59 +32,77 @@ const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.85;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070403);
-scene.fog = new THREE.Fog(0x070403, 4, 11);
+scene.background = new THREE.Color(0x020101);
+scene.fog = new THREE.Fog(0x020101, 3.2, 9.5);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.28;
+scene.environmentIntensity = 0.12;
 
-const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.05, 50);
-const TARGET = new THREE.Vector3(0.08, 1.16, 0);
+const FOV = 32;
+const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.05, 50);
 
 // Our pointer listener must be registered before OrbitControls so we can disable it mid-gesture.
 const pointer = new THREE.Vector2();
+const pointerSmooth = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
 canvasEl.addEventListener('pointerdown', onPointerDown);
 
 const controls = new OrbitControls(camera, canvasEl);
-controls.target.copy(TARGET);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.enablePan = false;
-controls.minDistance = 1.5;
-controls.maxDistance = 7.5;
-controls.minPolarAngle = 0.95;
-controls.maxPolarAngle = 1.62;
+controls.enableZoom = false;
+controls.minPolarAngle = 1.0;
+controls.maxPolarAngle = 1.6;
 controls.minAzimuthAngle = -0.9;
 controls.maxAzimuthAngle = 1.05;
-frameCamera();
 
-function frameCamera() {
+// camera poses
+const FRONT_Z = 0.35;
+function introPose() {
   const a = window.innerWidth / window.innerHeight;
-  const dist = a < 0.75 ? 6.8 : a < 1.1 ? 5.4 : 5.0;
-  // on wide screens, shift the machine right so it clears the title
-  TARGET.x = a > 1.3 ? -0.32 : 0.08;
-  controls.target.copy(TARGET);
-  const dir = new THREE.Vector3(0.36, 0.13, 0.92).normalize();
-  camera.position.copy(TARGET).addScaledVector(dir, dist);
-  camera.lookAt(TARGET);
+  const dist = a < 0.75 ? 6.9 : a < 1.1 ? 5.6 : 5.1;
+  const target = new THREE.Vector3(0.08, 1.4, 0);
+  const dir = new THREE.Vector3(0.36, 0.06, 0.92).normalize();
+  return { pos: target.clone().addScaledVector(dir, dist), target };
 }
+let zoom = 1;
+function headOnPose() {
+  const a = window.innerWidth / window.innerHeight;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  const visH = (2.32 - 0.34) / 0.86;
+  const dV = visH / 2 / tanV;
+  const dH = 1.55 / 2 / (tanV * a);
+  const d = Math.max(dV, dH) * zoom;
+  let cy = 0.34 - visH * 0.14 + visH / 2;
+  cy = THREE.MathUtils.lerp(cy, 1.5, (1 - zoom) / 0.5);
+  const target = new THREE.Vector3(0.08, cy, 0);
+  return { pos: new THREE.Vector3(0.34, cy + 0.04, FRONT_Z + d), target };
+}
+const cam = { mode: 'orbit', pos: new THREE.Vector3(), target: new THREE.Vector3(), from: null, to: null, t: 0, dur: 2.6, onDone: null };
+{
+  const p = introPose();
+  camera.position.copy(p.pos);
+  controls.target.copy(p.target);
+  camera.lookAt(p.target);
+}
+
 
 // ───────────────────────── materials ─────────────────────────
 const scratch = T.scratchTexture();
 const M = {
-  wood: new THREE.MeshPhysicalMaterial({ map: T.woodTexture(), roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.18 }),
+  wood: new THREE.MeshPhysicalMaterial({ map: T.woodTexture([70, 30, 14]), roughness: 0.45, clearcoat: 0.7, clearcoatRoughness: 0.18 }),
   woodDark: new THREE.MeshPhysicalMaterial({ map: T.woodTexture([52, 22, 10], 19), roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
-  lacquer: new THREE.MeshPhysicalMaterial({ color: 0x4a0c12, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.12 }),
-  brass: new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: 1, roughness: 0.3, roughnessMap: scratch }),
+  lacquer: new THREE.MeshPhysicalMaterial({ color: 0x33080c, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12 }),
+  brass: new THREE.MeshStandardMaterial({ color: 0xb8902e, metalness: 1, roughness: 0.42, roughnessMap: scratch }),
   brassDark: new THREE.MeshStandardMaterial({ color: 0x8a6420, metalness: 1, roughness: 0.42 }),
-  chrome: new THREE.MeshStandardMaterial({ color: 0xe8e8e8, metalness: 1, roughness: 0.1 }),
+  chrome: new THREE.MeshStandardMaterial({ color: 0xa8a8a8, metalness: 1, roughness: 0.24 }),
   black: new THREE.MeshStandardMaterial({ color: 0x050403, roughness: 0.8 }),
   knob: new THREE.MeshPhysicalMaterial({ color: 0xb00d12, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
   glass: new THREE.MeshPhysicalMaterial({
@@ -91,7 +111,7 @@ const M = {
   }),
   velvet: new THREE.MeshPhysicalMaterial({ color: 0x35104a, roughness: 0.95, sheen: 1, sheenColor: new THREE.Color(0xb27bd6), sheenRoughness: 0.45 }),
   shawl: new THREE.MeshPhysicalMaterial({ color: 0x0f2a1c, roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0x5fa07a), sheenRoughness: 0.5, side: THREE.DoubleSide }),
-  curtain: new THREE.MeshPhysicalMaterial({ color: 0x5a0a12, roughness: 0.95, sheen: 1, sheenColor: new THREE.Color(0xd04a50), sheenRoughness: 0.5 }),
+  curtain: new THREE.MeshPhysicalMaterial({ color: 0x3a060b, roughness: 0.95, sheen: 1, sheenColor: new THREE.Color(0x8a2a30), sheenRoughness: 0.5 }),
   tablecloth: new THREE.MeshPhysicalMaterial({ color: 0x24082e, roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xd8a84c), sheenRoughness: 0.6, side: THREE.DoubleSide }),
   skin: new THREE.MeshPhysicalMaterial({ color: 0x9c8a66, roughness: 0.55, clearcoat: 0.15, clearcoatRoughness: 0.5 }),
   hair: new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.95 }),
@@ -106,7 +126,7 @@ const M = {
   }),
   wax: new THREE.MeshPhysicalMaterial({ color: 0xeadfc4, roughness: 0.6, transmission: 0.2, thickness: 0.02 }),
   flame: new THREE.MeshBasicMaterial({ color: 0xffc36a }),
-  bulbOn: new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffc860, emissiveIntensity: 6 }),
+  bulbOn: new THREE.MeshStandardMaterial({ color: 0x4a3c28, emissive: 0xffc860, emissiveIntensity: 0, roughness: 0.2 }),
 };
 
 function mesh(geo, mat, pos, opts = {}) {
@@ -121,13 +141,47 @@ function mesh(geo, mat, pos, opts = {}) {
 }
 
 // ───────────────────────── room ─────────────────────────
-mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ map: T.floorTexture(), roughness: 0.55 }),
+mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ map: T.floorTexture(), roughness: 0.6, color: 0x8a8a8a }),
   [0, 0, 0], { rot: [-Math.PI / 2, 0, 0], cast: false });
-mesh(new THREE.PlaneGeometry(14, 6), new THREE.MeshStandardMaterial({ map: T.wallTexture(), roughness: 0.9 }),
+mesh(new THREE.PlaneGeometry(14, 6), new THREE.MeshStandardMaterial({ map: T.wallTexture(), roughness: 0.92, color: 0x777777 }),
   [0, 3, -1.4], { cast: false });
-// wainscot
 mesh(new THREE.BoxGeometry(14, 0.9, 0.05), M.woodDark, [0, 0.45, -1.37], { cast: false });
 mesh(new THREE.BoxGeometry(14, 0.04, 0.08), M.woodDark, [0, 0.92, -1.36], { cast: false });
+
+// puddle under a leak, with ripples
+const PUDDLE = new THREE.Vector3(0.82, 0.003, 0.78);
+{
+  const g = new THREE.CircleGeometry(0.32, 96);
+  const p = g.attributes.position;
+  for (let i = 1; i < p.count; i++) {
+    const a = Math.atan2(p.getY(i), p.getX(i));
+    const k = 1 + Math.sin(a * 3 + 1) * 0.18 + Math.sin(a * 7) * 0.08;
+    p.setXY(i, p.getX(i) * k * 1.3, p.getY(i) * k * 0.8);
+  }
+  mesh(g, new THREE.MeshPhysicalMaterial({ color: 0x060606, roughness: 0.04, metalness: 0.1, clearcoat: 1, envMapIntensity: 3 }),
+    PUDDLE.toArray(), { rot: [-Math.PI / 2, 0, 0.4], cast: false });
+}
+const ripples = [];
+for (let i = 0; i < 4; i++) {
+  const m = mesh(new THREE.RingGeometry(0.92, 1, 64), new THREE.MeshBasicMaterial({ color: 0x9aa8b8, transparent: true, opacity: 0, depthWrite: false }),
+    [PUDDLE.x, PUDDLE.y + 0.002, PUDDLE.z], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+  m.userData.t = 99;
+  ripples.push(m);
+}
+const drop = mesh(new THREE.SphereGeometry(0.006, 12, 8), new THREE.MeshStandardMaterial({ color: 0xaabbcc, roughness: 0, metalness: 0.5 }),
+  [PUDDLE.x, 3, PUDDLE.z], { cast: false, scale: [1, 1.8, 1] });
+drop.visible = false;
+const dripState = { next: 2.5, falling: false, y: 3, v: 0 };
+
+// hanging fluorescent fixture above the machine
+const FLUORO_Y = 2.72;
+mesh(new THREE.BoxGeometry(1.25, 0.05, 0.15), new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.55, metalness: 0.6 }), [0, FLUORO_Y + 0.03, 0.75]);
+const tubeMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, emissive: 0xdcecff, emissiveIntensity: 0, roughness: 0.3 });
+mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.16, 24), tubeMat, [0, FLUORO_Y, 0.75], { rot: [0, 0, Math.PI / 2], cast: false });
+for (const sx of [-0.5, 0.5]) {
+  mesh(new THREE.CylinderGeometry(0.004, 0.004, 2, 6), M.black, [sx, FLUORO_Y + 1.05, 0.75], { cast: false });
+  mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 12), M.brassDark, [sx * 1.16, FLUORO_Y, 0.75], { rot: [0, 0, Math.PI / 2], cast: false });
+}
 
 // ───────────────────────── cabinet ─────────────────────────
 const W = 1.0, D = 0.7, FRONT = D / 2;
@@ -160,7 +214,9 @@ mesh(new THREE.PlaneGeometry(0.52, 0.081), new THREE.MeshStandardMaterial({ map:
 frame(0.54, 0.1, 0.83);
 
 // coin plate (left)
-mesh(new RoundedBoxGeometry(0.1, 0.15, 0.012, 2, 0.004), M.brass, [-0.22, 0.64, FRONT + 0.014]);
+const coinPlate = mesh(new RoundedBoxGeometry(0.1, 0.15, 0.012, 2, 0.004), M.brass.clone(), [-0.22, 0.64, FRONT + 0.014]);
+coinPlate.material.emissive = new THREE.Color(0xff9a40);
+const COIN_SLOT = new THREE.Vector3(-0.22, 0.655, FRONT + 0.021);
 mesh(new THREE.BoxGeometry(0.008, 0.06, 0.006), M.black, [-0.22, 0.655, FRONT + 0.021], { cast: false });
 mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 20), M.brassDark, [-0.22, 0.6, FRONT + 0.021], { rot: [Math.PI / 2, 0, 0] });
 
@@ -260,7 +316,7 @@ mesh(new RoundedBoxGeometry(1.06, 0.05, 0.76, 3, 0.012), M.woodDark, [0, CROWN_Y
 mesh(new RoundedBoxGeometry(1.0, 0.3, 0.7, 4, 0.02), M.wood, [0, CROWN_Y + 0.2, 0]);
 mesh(new RoundedBoxGeometry(1.1, 0.045, 0.8, 3, 0.015), M.woodDark, [0, CROWN_Y + 0.37, 0]);
 mesh(new THREE.BoxGeometry(1.105, 0.01, 0.805), M.brass, [0, CROWN_Y + 0.345, 0]);
-const marquee = new THREE.MeshStandardMaterial({ map: T.marqueeTexture(), emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4 });
+const marquee = new THREE.MeshStandardMaterial({ map: T.marqueeTexture(), emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.4 });
 marquee.emissiveMap = marquee.map;
 mesh(new THREE.PlaneGeometry(0.84, 0.21), marquee, [0, CROWN_Y + 0.2, 0.352], { cast: false });
 // finial
@@ -323,7 +379,7 @@ for (let i = 0; i < 3; i++) {
 const ball = mesh(new THREE.SphereGeometry(0.068, 64, 48), M.crystal, BALL.toArray(), { cast: false });
 const ballCore = mesh(new THREE.SphereGeometry(0.022, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0xc8a8ff, transparent: true, opacity: 0.5 }), BALL.toArray(), { cast: false });
-const ballLight = new THREE.PointLight(0x8a5cff, 0.25, 1.2, 2);
+const ballLight = new THREE.PointLight(0x8a5cff, 0.15, 1.2, 2);
 ballLight.position.copy(BALL);
 scene.add(ballLight);
 
@@ -336,7 +392,7 @@ for (const sx of [-1, 1]) {
   const f = mesh(new THREE.SphereGeometry(0.008, 16, 12), M.flame, [x, TABLE_TOP + 0.104, z], { cast: false, scale: [0.7, 1.7, 0.7] });
   flames.push(f);
 }
-const candleLight = new THREE.PointLight(0xffa04a, 0.7, 2, 2);
+const candleLight = new THREE.PointLight(0xffa04a, 0.45, 2, 2);
 candleLight.position.set(0, TABLE_TOP + 0.13, TABLE_Z + 0.08);
 candleLight.castShadow = true;
 candleLight.shadow.mapSize.set(512, 512);
@@ -345,188 +401,18 @@ scene.add(candleLight);
 
 // ───────────────────────── the witch ─────────────────────────
 const WZ = -0.11;
-const witch = new THREE.Group();
-scene.add(witch);
+const witch = buildWitch(scene, { CASE_Y0, WZ, BALL });
 
-// robe / torso
-{
-  const prof = [[0, 0], [0.19, 0], [0.19, 0.06], [0.17, 0.2], [0.15, 0.33], [0.135, 0.42], [0.12, 0.48], [0.085, 0.53], [0.035, 0.56]]
-    .map(([r, y]) => new THREE.Vector2(r, y));
-  mesh(new THREE.LatheGeometry(prof, 48), M.velvet, [0, CASE_Y0, WZ], { parent: witch });
-  mesh(new THREE.SphereGeometry(0.12, 32, 20), M.velvet, [0, CASE_Y0 + 0.48, WZ], { parent: witch, scale: [1.2, 0.55, 0.8] });
-  // shawl
-  const sprof = [[0.035, 0.6], [0.09, 0.57], [0.15, 0.5], [0.17, 0.42], [0.172, 0.39]].map(([r, y]) => new THREE.Vector2(r, y));
-  const sg = new THREE.LatheGeometry(sprof, 64);
-  const p = sg.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const a = Math.atan2(p.getZ(i), p.getX(i));
-    const k = 1 + Math.sin(a * 22) * 0.025;
-    p.setX(i, p.getX(i) * k * 1.12); p.setZ(i, p.getZ(i) * k * 0.82);
-  }
-  sg.computeVertexNormals();
-  mesh(sg, M.shawl, [0, CASE_Y0 - 0.03, WZ], { parent: witch });
-  // fringe beads
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * Math.PI * 2;
-    mesh(new THREE.SphereGeometry(0.0055, 8, 6), M.brass,
-      [Math.cos(a) * 0.172 * 1.12, CASE_Y0 + 0.355, WZ + Math.sin(a) * 0.172 * 0.82], { parent: witch, cast: false });
-  }
-  // amulet
-  mesh(new THREE.TorusGeometry(0.018, 0.004, 8, 24), M.brass, [0, CASE_Y0 + 0.49, WZ + 0.105], { parent: witch });
-  mesh(new THREE.SphereGeometry(0.011, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0x0c7a4a, roughness: 0.05, clearcoat: 1, emissive: 0x0a3a20 }),
-    [0, CASE_Y0 + 0.49, WZ + 0.108], { parent: witch });
-}
-
-// neck + head
-mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.06, 20), M.skin, [0, CASE_Y0 + 0.585, WZ], { parent: witch });
-const head = new THREE.Group();
-head.position.set(0, CASE_Y0 + 0.665, WZ + 0.005);
-witch.add(head);
-{
-  mesh(new THREE.SphereGeometry(0.07, 48, 32), M.skin, [0, 0, 0], { parent: head, scale: [0.86, 1.08, 0.94] });
-  mesh(new THREE.SphereGeometry(0.045, 32, 24), M.skin, [0, -0.045, 0.018], { parent: head, scale: [0.85, 0.95, 0.9] }); // jaw
-  mesh(new THREE.SphereGeometry(0.013, 16, 12), M.skin, [0, -0.083, 0.04], { parent: head }); // pointed chin
-  for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(0.02, 16, 12), M.skin, [sx * 0.035, -0.022, 0.048], { parent: head }); // cheekbones
-  // hooked nose
-  const nose = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.012, 0.058), new THREE.Vector3(0, -0.004, 0.083),
-    new THREE.Vector3(0, -0.026, 0.1), new THREE.Vector3(0, -0.038, 0.092),
-  ]);
-  const ng = new THREE.TubeGeometry(nose, 20, 0.012, 12, false);
-  const np = ng.attributes.position;
-  for (let i = 0; i < np.count; i++) {
-    // taper toward the tip
-    const y = np.getY(i);
-    const t = THREE.MathUtils.clamp((0.012 - y) / 0.05, 0, 1);
-    const s = 1 - t * 0.45;
-    np.setX(i, np.getX(i) * s);
-  }
-  ng.computeVertexNormals();
-  mesh(ng, M.skin, [0, 0, 0], { parent: head });
-  mesh(new THREE.SphereGeometry(0.0045, 10, 8), M.skin, [0.009, -0.012, 0.09], { parent: head }); // wart
-  // eyes
-  for (const sx of [-1, 1]) {
-    mesh(new THREE.SphereGeometry(0.016, 16, 12), new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.9 }),
-      [sx * 0.025, 0.013, 0.052], { parent: head, scale: [1.2, 0.8, 0.6] });
-    mesh(new THREE.SphereGeometry(0.0105, 20, 16), M.eyeWhite, [sx * 0.025, 0.013, 0.058], { parent: head });
-    mesh(new THREE.SphereGeometry(0.0055, 16, 12), M.pupil, [sx * 0.025, 0.013, 0.067], { parent: head });
-    mesh(new THREE.BoxGeometry(0.03, 0.004, 0.006), M.hair, [sx * 0.026, 0.031, 0.062], { parent: head, rot: [0, 0, sx * -0.35] });
-  }
-  // grin
-  mesh(new THREE.TorusGeometry(0.021, 0.0035, 8, 24, Math.PI * 0.8), M.lips, [0, -0.04, 0.06], { parent: head, rot: [0.2, 0, Math.PI + Math.PI * 0.1] });
-  // hair
-  const r = (() => { let s = 5; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
-  for (let i = 0; i < 44; i++) {
-    const a = Math.PI * 0.1 + (i / 43) * Math.PI * 1.8 + Math.PI / 2;
-    const sx = Math.cos(a), sz = Math.sin(a);
-    if (sz > 0.55) continue;
-    const c = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sx * 0.06, 0.04, sz * 0.06),
-      new THREE.Vector3(sx * 0.078, -0.02, sz * 0.07 + (r() - 0.5) * 0.02),
-      new THREE.Vector3(sx * (0.085 + r() * 0.02), -0.09 - r() * 0.04, sz * 0.06 - 0.01),
-      new THREE.Vector3(sx * (0.08 + r() * 0.04), -0.15 - r() * 0.06, sz * 0.05 - 0.02),
-    ]);
-    mesh(new THREE.TubeGeometry(c, 12, 0.0022 + r() * 0.0018, 5, false), M.hair, [0, 0, 0], { parent: head });
-  }
-  // hat
-  const brim = new THREE.CylinderGeometry(0.16, 0.165, 0.007, 64, 1);
-  const bp = brim.attributes.position;
-  for (let i = 0; i < bp.count; i++) {
-    const x = bp.getX(i), z = bp.getZ(i), d = Math.hypot(x, z);
-    bp.setY(i, bp.getY(i) - Math.max(0, d - 0.09) * 0.25 * (1 + Math.sin(Math.atan2(z, x) * 3) * 0.4));
-  }
-  brim.computeVertexNormals();
-  mesh(brim, M.hat, [0, 0.062, 0], { parent: head, rot: [-0.12, 0, 0.05] });
-  const cone = new THREE.ConeGeometry(0.078, 0.27, 48, 16);
-  const cp = cone.attributes.position;
-  for (let i = 0; i < cp.count; i++) {
-    const t = (cp.getY(i) + 0.135) / 0.27;
-    cp.setX(i, cp.getX(i) + t * t * t * 0.07);
-    cp.setZ(i, cp.getZ(i) - t * t * 0.04);
-    cp.setY(i, cp.getY(i) - t * t * t * 0.03);
-  }
-  cone.computeVertexNormals();
-  mesh(cone, M.hat, [0, 0.19, 0], { parent: head, rot: [-0.12, 0, 0.05] });
-  mesh(new THREE.TorusGeometry(0.078, 0.009, 10, 48), new THREE.MeshStandardMaterial({ color: 0x5a0d24, roughness: 0.6 }),
-    [0, 0.072, 0], { parent: head, rot: [Math.PI / 2 - 0.12, 0.05, 0] });
-  mesh(new RoundedBoxGeometry(0.03, 0.026, 0.008, 2, 0.003), M.brass, [0, 0.074, 0.08], { parent: head, rot: [-0.12, 0, 0] });
-}
-head.rotation.x = 0.12;
-
-// arms + hands (positioned every frame)
-const SHOULDER = [new THREE.Vector3(-0.145, CASE_Y0 + 0.49, WZ + 0.01), new THREE.Vector3(0.145, CASE_Y0 + 0.49, WZ + 0.01)];
-const upperArms = [], foreArms = [], hands = [];
-const unitCyl = (rt, rb) => new THREE.CylinderGeometry(rt, rb, 1, 20, 1, true);
-for (let s = 0; s < 2; s++) {
-  upperArms.push(mesh(unitCyl(0.04, 0.036), M.velvet, null, { parent: witch }));
-  foreArms.push(mesh(unitCyl(0.034, 0.05), M.velvet, null, { parent: witch }));
-  mesh(new THREE.SphereGeometry(0.042, 20, 14), M.velvet, SHOULDER[s].toArray(), { parent: witch });
-  const hand = new THREE.Group();
-  witch.add(hand);
-  mesh(new THREE.SphereGeometry(0.026, 20, 14), M.skin, [0, 0, 0], { parent: hand, scale: [1, 0.42, 1.15] });
-  const fingers = [];
-  for (let f = 0; f < 4; f++) {
-    const fx = (f - 1.5) * 0.011;
-    const fg = new THREE.Group();
-    fg.position.set(fx, -0.002, 0.024);
-    hand.add(fg);
-    const len = 0.035 + (f === 1 || f === 2 ? 0.008 : 0);
-    const seg = new THREE.CapsuleGeometry(0.0046, len, 4, 8);
-    seg.rotateX(Math.PI / 2); seg.translate(0, 0, len / 2);
-    mesh(seg, M.skin, [0, 0, 0], { parent: fg });
-    mesh(new THREE.ConeGeometry(0.0035, 0.014, 8), M.nail, [0, -0.002, len + 0.008], { parent: fg, rot: [Math.PI / 2, 0, 0] });
-    fingers.push(fg);
-  }
-  const thumb = new THREE.Group();
-  thumb.position.set(s === 0 ? 0.022 : -0.022, 0, 0.008);
-  thumb.rotation.y = s === 0 ? 0.9 : -0.9;
-  hand.add(thumb);
-  const tg = new THREE.CapsuleGeometry(0.005, 0.022, 4, 8); tg.rotateX(Math.PI / 2); tg.translate(0, 0, 0.011);
-  mesh(tg, M.skin, [0, 0, 0], { parent: thumb });
-  hand.userData.fingers = fingers;
-  hands.push(hand);
-}
-const _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
-function placeLimb(m, a, b) {
-  _d.subVectors(b, a);
-  const len = _d.length();
-  m.position.copy(a).addScaledVector(_d, 0.5);
-  m.quaternion.setFromUnitVectors(_up, _d.normalize());
-  m.scale.set(1, len, 1);
-}
-const _elbow = new THREE.Vector3(), _wrist = new THREE.Vector3(), _hand = new THREE.Vector3();
-function poseArms(t, act) {
-  for (let s = 0; s < 2; s++) {
-    const side = s === 0 ? -1 : 1;
-    const speed = 1.2 + act * 5;
-    const ph = t * speed + s * Math.PI;
-    const rad = 0.012 + act * 0.03;
-    _hand.set(
-      BALL.x + side * (0.075 - act * 0.02) + Math.cos(ph) * rad,
-      BALL.y + 0.07 + Math.sin(ph * 0.5) * 0.006 + Math.sin(ph) * rad * 0.6,
-      BALL.z + 0.005 + Math.sin(ph) * rad,
-    );
-    _elbow.set(side * 0.2, CASE_Y0 + 0.36 + act * 0.02, WZ + 0.08);
-    _wrist.copy(_hand).add(new THREE.Vector3(side * 0.012, 0.004, -0.03));
-    placeLimb(upperArms[s], SHOULDER[s], _elbow);
-    placeLimb(foreArms[s], _elbow, _wrist);
-    const h = hands[s];
-    h.position.copy(_hand);
-    h.lookAt(BALL.x + side * 0.01, BALL.y + 0.02, BALL.z + 0.03);
-    h.userData.fingers.forEach((f, i) => {
-      f.rotation.x = 0.35 + Math.sin(t * (2 + act * 10) + i * 0.9 + s) * (0.12 + act * 0.25);
-    });
-  }
-}
 
 // ───────────────────────── lever ─────────────────────────
 const LEVER_REST = -0.14, LEVER_MAX = 1.72;
 mesh(new RoundedBoxGeometry(0.018, 0.2, 0.2, 2, 0.006), M.brass, [W / 2 + 0.009, 0.82, 0.04]);
+mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.07, 24), M.chrome, [W / 2 + 0.05, 0.82, 0.04], { rot: [0, 0, Math.PI / 2] });
 for (const [dy, dz] of [[0.075, 0.075], [-0.075, 0.075], [0.075, -0.075], [-0.075, 0.075 * -1]]) {
   mesh(new THREE.SphereGeometry(0.007, 12, 8), M.brassDark, [W / 2 + 0.019, 0.82 + dy, 0.04 + dz]);
 }
 const pivot = new THREE.Group();
-pivot.position.set(W / 2 + 0.05, 0.82, 0.04);
+pivot.position.set(W / 2 + 0.1, 0.82, 0.04);
 scene.add(pivot);
 mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 32), M.chrome, [0, 0, 0], { parent: pivot, rot: [0, 0, Math.PI / 2] });
 mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 20), M.chrome, [-0.03, 0, 0], { parent: pivot, rot: [0, 0, Math.PI / 2] });
@@ -542,45 +428,164 @@ const cardMesh = mesh(new THREE.BoxGeometry(0.11, 0.0025, 0.18),
   [0, SLOT_Y, FRONT - 0.12], { cast: true });
 cardMesh.visible = false;
 
+// ───────────────────────── shadow hand ─────────────────────────
+const shadow = createShadowHand(scene, camera);
+shadow.setViewport(window.innerHeight, FOV);
+
 // ───────────────────────── lights ─────────────────────────
-scene.add(new THREE.HemisphereLight(0x6a5080, 0x1a0a04, 0.35));
-const key = new THREE.SpotLight(0xffd9a0, 34, 9, 0.5, 0.6, 2);
-key.position.set(1.6, 3.6, 2.6);
-key.target.position.set(0, 0.9, 0);
-key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
-key.shadow.bias = -0.0004;
-key.shadow.normalBias = 0.02;
-scene.add(key, key.target);
-const fill = new THREE.SpotLight(0x8aa0ff, 9, 8, 0.6, 0.8, 2);
-fill.position.set(-2.4, 2, 1.6);
-fill.target.position.set(0, 1, 0);
-scene.add(fill, fill.target);
-const rim = new THREE.PointLight(0xb05aff, 3, 5, 2);
-rim.position.set(-0.8, 2.4, -1.0);
+const hemi = new THREE.HemisphereLight(0x4a4660, 0x0a0504, 0.05);
+scene.add(hemi);
+const fluoro = new THREE.SpotLight(0xd2e4ff, 0, 7, 0.9, 0.8, 1.6);
+fluoro.position.set(0, FLUORO_Y - 0.04, 0.75);
+fluoro.target.position.set(0, 0.8, 0.1);
+fluoro.castShadow = true;
+fluoro.shadow.mapSize.set(2048, 2048);
+fluoro.shadow.bias = -0.0004;
+fluoro.shadow.normalBias = 0.02;
+scene.add(fluoro, fluoro.target);
+const warm = new THREE.SpotLight(0xffb070, 0, 9, 0.45, 0.8, 2);
+warm.position.set(1.8, 2.6, 3.2);
+warm.target.position.set(0, 1.0, 0);
+scene.add(warm, warm.target);
+const rim = new THREE.PointLight(0x7a40c0, 0, 5, 2);
+rim.position.set(-0.9, 2.2, -1.0);
 scene.add(rim);
-const caseTop = new THREE.PointLight(0xffc890, 0.28, 1.2, 2);
+const caseTop = new THREE.PointLight(0xffc890, 0, 1.3, 2);
 caseTop.position.set(0, CASE_Y0 + CASE_H - 0.06, 0.1);
 scene.add(caseTop);
+const marqueeGlow = new THREE.PointLight(0xffb050, 0, 2.2, 2);
+marqueeGlow.position.set(0, CROWN_Y + 0.2, 0.7);
+scene.add(marqueeGlow);
 
 // ───────────────────────── post-processing ─────────────────────────
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.45, 0.92);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.38, 0.55, 0.93);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-// ───────────────────────── interaction / state ─────────────────────────
+// ───────────────────────── room light: flicker + hum ─────────────────────────
+const room = { level: 0, steady: 0, seq: null, i: 0, t: 0, onEnd: null, dip: 0 };
+function flicker(seq, onEnd) {
+  room.seq = seq; room.i = 0; room.t = 0; room.onEnd = onEnd || null;
+  if (seq[0][1] > 0.5) sfx.zap(seq[0][1]);
+}
+function updateRoom(dt) {
+  let lvl;
+  if (room.seq) {
+    room.t += dt;
+    while (room.seq && room.t >= room.seq[room.i][0]) {
+      room.t -= room.seq[room.i][0];
+      const prev = room.seq[room.i][1];
+      room.i++;
+      if (room.i >= room.seq.length) {
+        room.seq = null;
+        room.steady = 1;
+        if (prev < 0.5) sfx.zap(0.8);
+        if (room.onEnd) { const f = room.onEnd; room.onEnd = null; f(); }
+        break;
+      }
+      if (room.seq[room.i][1] - prev > 0.4) sfx.zap(room.seq[room.i][1]);
+    }
+    lvl = room.seq ? room.seq[room.i][1] : room.steady;
+  } else {
+    lvl = room.steady;
+    // the tube never quite settles
+    if (room.steady > 0 && Math.random() < 0.0025) room.dip = 0.09;
+    if (room.dip > 0) { room.dip -= dt; lvl *= 0.55; }
+    lvl *= 0.97 + Math.sin(performance.now() * 0.05) * 0.015 + Math.random() * 0.015;
+  }
+  room.level = lvl;
+  fluoro.intensity = 11 * lvl;
+  tubeMat.emissiveIntensity = 2.2 * lvl;
+  hemi.intensity = 0.04 + 0.08 * lvl;
+  warm.intensity = 1.6 * lvl;
+  rim.intensity = 0.8 * lvl;
+  sfx.setBuzz(Math.min(1, lvl));
+}
+
+// ───────────────────────── shake ─────────────────────────
+const shake = { amp: 0 };
+const shakeOff = new THREE.Vector3();
+
+// ───────────────────────── state ─────────────────────────
 const state = {
-  mode: 'idle', // idle | drag | fortune | dispense | shown
+  phase: 'gate', // gate | intro | insert | coin | pan | ready | drag | fortune | dispense | take | shown
   lever: LEVER_REST, leverVel: 0,
   dragY: 0, lastT: 0, pullSpeed: 0, lastTick: LEVER_REST,
-  seqT: 0, act: 0,
+  seqT: 0, act: 0, ml: 0, mlTarget: 0, coinFlash: 0,
   dial: 0, dialFrom: 0, dialTo: 0, dialLastSlot: 0,
   chosen: 0, hoverLever: false,
 };
 const SLOT = (Math.PI * 2) / 13;
+const pennyBtn = document.getElementById('penny');
 
+function showPenny() {
+  pennyBtn.hidden = false;
+  requestAnimationFrame(() => pennyBtn.classList.add('show'));
+  setHint('Insert a coin');
+}
+
+// gate → lights flicker on → prompt for a coin
+document.getElementById('gate').addEventListener('click', () => {
+  if (state.phase !== 'gate') return;
+  state.phase = 'intro';
+  sfx.unlock();
+  sfx.startAmbient();
+  document.getElementById('gate').classList.add('gone');
+  setTimeout(() => {
+    flicker([[0.1, 0.85], [0.28, 0], [0.09, 1], [0.6, 0.04], [0.07, 0.6], [0.05, 0.1]], () => {
+      setTimeout(() => { state.phase = 'insert'; showPenny(); }, 1400);
+    });
+  }, 1600);
+});
+
+pennyBtn.addEventListener('click', () => {
+  if (state.phase !== 'insert') return;
+  state.phase = 'coin';
+  setHint('');
+  controls.enabled = false;
+  const r = pennyBtn.getBoundingClientRect();
+  const fly = pennyBtn.cloneNode(true);
+  fly.removeAttribute('id');
+  fly.classList.add('penny-fly');
+  Object.assign(fly.style, { left: `${r.left}px`, top: `${r.top}px`, opacity: 1, transform: 'none', animation: 'none' });
+  document.body.appendChild(fly);
+  pennyBtn.classList.remove('show');
+  setTimeout(() => { pennyBtn.hidden = true; }, 300);
+  const s = COIN_SLOT.clone().project(camera);
+  const tx = (s.x + 1) / 2 * window.innerWidth - (r.left + r.width / 2);
+  const ty = (1 - s.y) / 2 * window.innerHeight - (r.top + r.height / 2);
+  fly.animate([
+    { transform: 'translate(0,0) scale(1) rotateY(0deg)' },
+    { transform: `translate(${tx * 0.45}px, ${ty * 0.5 - 150}px) scale(0.7) rotateY(260deg)`, offset: 0.5 },
+    { transform: `translate(${tx}px, ${ty}px) scale(0.12) rotateY(450deg)`, opacity: 0.85 },
+  ], { duration: 1150, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'forwards' }).onfinish = () => {
+    fly.remove();
+    sfx.clink();
+    state.coinFlash = 1;
+    setTimeout(() => {
+      if (cam.mode === 'fixed') ready();
+      else startPan();
+    }, 900);
+  };
+});
+
+function startPan() {
+  state.phase = 'pan';
+  controls.enabled = false;
+  cam.mode = 'tween';
+  cam.t = 0;
+  cam.dur = 2.8;
+  cam.from = { pos: camera.position.clone(), target: controls.target.clone() };
+  cam.onDone = ready;
+}
+function ready() {
+  state.phase = 'ready';
+  setHint('Pull the lever');
+}
+
+// ───────────────────────── input ─────────────────────────
 function setPointer(e) {
   const r = canvasEl.getBoundingClientRect();
   pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
@@ -594,35 +599,42 @@ function hitsLever(e) {
 
 function onPointerDown(e) {
   sfx.unlock();
-  if (state.mode !== 'idle' || isOverlayOpen()) return;
-  if (!hitsLever(e)) return;
-  state.mode = 'drag';
+  if (isOverlayOpen() || !hitsLever(e)) return;
+  if (state.phase !== 'ready') {
+    // no coin, no fortune: the lever is locked
+    if (state.phase === 'insert') { state.leverVel += 1.6; sfx.tick(); }
+    controls.enabled = false;
+    setTimeout(() => { if (cam.mode === 'orbit') controls.enabled = true; }, 0);
+    return;
+  }
+  state.phase = 'drag';
   state.dragY = e.clientY;
   state.lastT = performance.now();
   state.pullSpeed = 0;
   controls.enabled = false;
   canvasEl.setPointerCapture(e.pointerId);
   document.body.classList.add('grabbing');
+  setHint('');
+  shadow.setMode('grip');
 }
 
 canvasEl.addEventListener('pointermove', (e) => {
-  if (state.mode === 'drag') {
+  setPointer(e);
+  if (state.phase === 'drag') {
     const now = performance.now();
     const dt = Math.max(1, now - state.lastT) / 1000;
-    const k = LEVER_MAX / (window.innerHeight * 0.32);
+    const k = LEVER_MAX / (window.innerHeight * 0.3);
     const before = state.lever;
     state.lever = THREE.MathUtils.clamp(state.lever + (e.clientY - state.dragY) * k, LEVER_REST, LEVER_MAX);
     const v = (state.lever - before) / dt;
     state.pullSpeed = Math.max(state.pullSpeed * 0.9, v);
     state.dragY = e.clientY;
     state.lastT = now;
-    // ratchet clicks
     if (Math.abs(state.lever - state.lastTick) > 0.16) { sfx.tick(); state.lastTick = state.lever; }
-    // pulling winds the fate dial a little
     state.dial += Math.max(0, state.lever - before) * 0.6;
     return;
   }
-  const over = state.mode === 'idle' && !isOverlayOpen() && hitsLever(e);
+  const over = state.phase === 'ready' && !isOverlayOpen() && hitsLever(e);
   if (over !== state.hoverLever) {
     state.hoverLever = over;
     document.body.classList.toggle('grab', over);
@@ -630,24 +642,28 @@ canvasEl.addEventListener('pointermove', (e) => {
 });
 
 function endDrag(e) {
-  if (state.mode !== 'drag') return;
-  controls.enabled = true;
+  if (state.phase !== 'drag') return;
   document.body.classList.remove('grabbing');
   try { canvasEl.releasePointerCapture(e.pointerId); } catch {}
   if (state.lever >= LEVER_MAX * 0.93) {
     startFortune(state.pullSpeed);
   } else {
-    state.mode = 'idle';
-    if (state.lever > LEVER_REST + 0.25) setHint('All the way down! The witch only wakes for a full pull.');
+    state.phase = 'ready';
+    shadow.setMode('hidden');
+    setTimeout(() => { if (state.phase === 'ready') setHint('Pull the lever'); }, 900);
   }
 }
 canvasEl.addEventListener('pointerup', endDrag);
 canvasEl.addEventListener('pointercancel', endDrag);
 
+window.addEventListener('wheel', (e) => {
+  if (cam.mode !== 'fixed' || isOverlayOpen()) return;
+  zoom = THREE.MathUtils.clamp(zoom + e.deltaY * 0.0007, 0.5, 1);
+}, { passive: true });
+
 window.addEventListener('keydown', (e) => {
-  if ((e.key === ' ' || e.key === 'Enter') && state.mode === 'idle' && !isOverlayOpen() && document.activeElement === document.body) {
+  if ((e.key === ' ' || e.key === 'Enter') && state.phase === 'ready' && !isOverlayOpen() && document.activeElement === document.body) {
     e.preventDefault();
-    sfx.unlock();
     state.lever = LEVER_MAX;
     state.dial += 0.9;
     startFortune(3 + Math.random() * 4);
@@ -656,11 +672,14 @@ window.addEventListener('keydown', (e) => {
 
 /** The lever decides the card: pull speed sets how far the fate dial spins. */
 function startFortune(pullSpeed) {
-  state.mode = 'fortune';
+  state.phase = 'fortune';
   state.seqT = 0;
+  state.mlTarget = 1;
   sfx.clunk();
-  sfx.whir(2.7);
-  setHint('The Tarot Witch is consulting the crystal…');
+  sfx.whir(2.8);
+  shake.amp = 0.045;
+  flicker([[0.05, 0.1], [0.06, 1.25], [0.08, 0], [0.05, 0.9], [0.1, 0.2], [0.06, 1.1]]);
+  setTimeout(() => shadow.setMode('hidden'), 350);
 
   const speed = THREE.MathUtils.clamp(pullSpeed, 0, 14);
   const turns = 1.6 + speed * 0.22;
@@ -682,11 +701,28 @@ function startFortune(pullSpeed) {
   state.chosen = chosen;
 }
 
+function takeCard() {
+  state.phase = 'take';
+  shadow.setMode('reach', {
+    onDone: () => {
+      sfx.chime();
+      showCard(state.chosen);
+      state.phase = 'shown';
+      setTimeout(() => {
+        shadow.releaseCard();
+        cardMesh.visible = false;
+        shadow.setMode('hidden');
+      }, 250);
+    },
+  });
+}
+
 function onCardClosed() {
-  cardMesh.visible = false;
-  state.mode = 'idle';
-  const left = 13 - seenCards.size;
-  setHint(left > 0 ? `Pull again… ${left} fortune${left === 1 ? '' : 's'} remain` : 'All thirteen fortunes told. Open The Deck to review them.');
+  state.phase = 'cooldown';
+  state.mlTarget = 0;
+  cardMesh.position.set(0, SLOT_Y, FRONT - 0.12);
+  cardMesh.quaternion.identity();
+  setTimeout(() => { state.phase = 'insert'; showPenny(); }, 1200);
 }
 
 initUI({
@@ -696,99 +732,166 @@ initUI({
 
 // ───────────────────────── loop ─────────────────────────
 const timer = new THREE.Timer();
+const DT_CAP = location.search.includes('fast') ? 0.4 : 0.05; // ?fast is only for automated testing
 const easeOut = (x) => 1 - Math.pow(1 - x, 3.2);
-const FORTUNE_DUR = 2.7, DISPENSE_DUR = 0.75;
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const FORTUNE_DUR = 2.8, DISPENSE_DUR = 0.8;
+const camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), lookAtV = new THREE.Vector3();
+
+function updateCamera(dt, t) {
+  if (cam.mode === 'debug') return;
+  if (cam.mode === 'orbit') {
+    controls.update();
+    return;
+  }
+  if (cam.mode === 'tween') {
+    cam.t += dt / cam.dur;
+    const to = headOnPose();
+    const e = easeInOut(Math.min(1, cam.t));
+    cam.pos.lerpVectors(cam.from.pos, to.pos, e);
+    cam.target.lerpVectors(cam.from.target, to.target, e);
+    // swing through a slight arc rather than a straight line
+    cam.pos.x += Math.sin(e * Math.PI) * 0.25;
+    if (cam.t >= 1) { cam.mode = 'fixed'; if (cam.onDone) { const f = cam.onDone; cam.onDone = null; f(); } }
+  } else {
+    const to = headOnPose();
+    const k = 1 - Math.exp(-dt * 4);
+    cam.pos.lerp(to.pos, k);
+    cam.target.lerp(to.target, k);
+  }
+  pointerSmooth.lerp(pointer, 1 - Math.exp(-dt * 2.5));
+  const par = cam.mode === 'fixed' ? 1 : 0;
+  shake.amp *= Math.exp(-dt * 4.5);
+  shakeOff.set(
+    (Math.sin(t * 91) + Math.sin(t * 57.3)) * 0.5,
+    (Math.sin(t * 83.1) + Math.sin(t * 47.7)) * 0.5,
+    0,
+  ).multiplyScalar(shake.amp);
+  camera.position.copy(cam.pos);
+  camera.position.x += pointerSmooth.x * 0.07 * par + shakeOff.x;
+  camera.position.y += pointerSmooth.y * 0.04 * par + shakeOff.y;
+  lookAtV.copy(cam.target).addScaledVector(shakeOff, 0.4);
+  camera.lookAt(lookAtV);
+  camera.rotation.z += shakeOff.x * 0.6;
+}
+
+function updateDrips(dt) {
+  dripState.next -= dt;
+  if (dripState.next <= 0 && !dripState.falling) {
+    dripState.falling = true; dripState.y = 3.2; dripState.v = 0;
+    drop.visible = true;
+  }
+  if (dripState.falling) {
+    dripState.v += 9.8 * dt;
+    dripState.y -= dripState.v * dt;
+    drop.position.set(PUDDLE.x, dripState.y, PUDDLE.z);
+    if (dripState.y <= PUDDLE.y) {
+      dripState.falling = false;
+      drop.visible = false;
+      dripState.next = 1.6 + Math.random() * 3.6;
+      if (state.phase !== 'gate') sfx.drip();
+      const r = ripples.find((x) => x.userData.t > 1.5) || ripples[0];
+      r.userData.t = 0;
+    }
+  }
+  for (const r of ripples) {
+    r.userData.t += dt;
+    const p = r.userData.t;
+    const s = 0.01 + p * 0.16;
+    r.scale.set(s, s, s);
+    r.material.opacity = p < 1.5 ? 0.35 * (1 - p / 1.5) * (0.3 + room.level * 0.7) : 0;
+  }
+}
 
 function tick() {
   timer.update();
-  const dt = Math.min(timer.getDelta(), 0.05);
+  const dt = Math.min(timer.getDelta(), DT_CAP);
   const t = timer.getElapsed();
 
+  updateRoom(dt);
+  updateDrips(dt);
+
   // lever spring
-  if (state.mode !== 'drag') {
-    const k = 60, damp = 9;
-    state.leverVel += (LEVER_REST - state.lever) * k * dt;
-    state.leverVel -= state.leverVel * damp * dt;
+  if (state.phase !== 'drag') {
+    state.leverVel += (LEVER_REST - state.lever) * 60 * dt;
+    state.leverVel -= state.leverVel * 9 * dt;
     state.lever += state.leverVel * dt;
     if (state.lever < LEVER_REST - 0.12) { state.lever = LEVER_REST - 0.12; state.leverVel *= -0.3; }
-  } else {
-    state.leverVel = 0;
-  }
+  } else state.leverVel = 0;
   pivot.rotation.x = state.lever;
 
-  // witch activity
-  const targetAct = state.mode === 'fortune' ? 1 : state.mode === 'dispense' ? 0.5 : 0;
+  const targetAct = state.phase === 'fortune' ? 1 : state.phase === 'dispense' || state.phase === 'take' ? 0.5 : 0;
   state.act += (targetAct - state.act) * Math.min(1, dt * 4);
   const act = state.act;
 
-  if (state.mode === 'fortune') {
+  if (state.phase === 'fortune') {
     state.seqT += dt;
     const p = Math.min(1, state.seqT / FORTUNE_DUR);
     state.dial = THREE.MathUtils.lerp(state.dialFrom, state.dialTo, easeOut(p));
     const slot = Math.round(state.dial / SLOT);
     if (slot !== state.dialLastSlot) { sfx.tick(); state.dialLastSlot = slot; }
     if (p >= 1) {
-      state.mode = 'dispense';
+      state.phase = 'dispense';
       state.seqT = 0;
       cardMesh.visible = true;
       sfx.slide();
     }
-  } else if (state.mode === 'dispense') {
+  } else if (state.phase === 'dispense') {
     state.seqT += dt;
     const p = Math.min(1, state.seqT / DISPENSE_DUR);
     const e = easeOut(p);
     cardMesh.position.set(0, SLOT_Y - e * 0.012, FRONT - 0.12 + e * 0.27);
-    cardMesh.rotation.x = e * 0.12;
+    cardMesh.rotation.set(e * 0.12, 0, 0);
     cardMesh.material[2].emissiveIntensity = 0.8 * Math.sin(p * Math.PI);
-    if (p >= 1) {
-      state.mode = 'shown';
-      sfx.chime();
-      setTimeout(() => showCard(state.chosen), 350);
-    }
+    if (p >= 1) setTimeout(takeCard, 350), (state.phase = 'waitTake');
   }
   needle.rotation.z = -state.dial;
 
-  // head + eyes
-  head.rotation.y = Math.sin(t * 0.45) * 0.22 * (1 - act) + Math.sin(t * 4.2) * 0.45 * act;
-  head.rotation.z = Math.sin(t * 0.3) * 0.04 + Math.sin(t * 6) * 0.05 * act;
-  head.rotation.x = 0.12 + Math.sin(t * 0.7) * 0.03 + act * 0.1;
-  witch.position.y = Math.sin(t * 1.1) * 0.0025;
-  M.pupil.emissiveIntensity = 0.15 + act * 4 + Math.sin(t * 2) * 0.05;
-  poseArms(t, act);
+  witch.update(t, act);
 
-  // crystal ball
-  M.crystal.emissiveIntensity = 0.22 + Math.sin(t * 1.6) * 0.06 + act * 0.7;
-  ballLight.intensity = 0.25 + act * 0.9 + Math.sin(t * 1.6) * 0.05;
-  ballCore.scale.setScalar(1 + Math.sin(t * 2.3) * 0.15 + act * 0.6);
-  ballCore.rotation.y += dt * (0.5 + act * 6);
-
-  // candles
-  const fl = 0.85 + Math.sin(t * 13) * 0.06 + Math.sin(t * 23.7) * 0.05 + Math.random() * 0.04;
-  candleLight.intensity = 0.7 * fl;
-  flames.forEach((f, i) => { f.scale.set(0.7, 1.6 * (fl + i * 0.03), 0.7); f.position.x = (i ? 0.145 : -0.145) + Math.sin(t * 9 + i) * 0.0008; });
-
-  // marquee chase
+  // machine lights: dark until the lever is pulled
+  state.ml += (state.mlTarget - state.ml) * Math.min(1, dt * (state.mlTarget > state.ml ? 6 : 1.5));
+  const ml = state.ml;
   const speed = 4 + act * 16;
   bulbs.forEach((b, i) => {
     const on = Math.floor(t * speed + i) % 3 === 0;
-    b.material.emissiveIntensity = on ? 7 : 0.6;
+    b.material.emissiveIntensity = ml * (on ? 7 : 0.8);
   });
+  marquee.emissiveIntensity = ml * 0.55;
+  marqueeGlow.intensity = ml * 0.9;
+  caseTop.intensity = ml * 0.3;
+  state.coinFlash = Math.max(0, state.coinFlash - dt * 1.2);
+  coinPlate.material.emissiveIntensity = state.coinFlash * 0.6;
 
-  controls.update();
+  // crystal ball + candles
+  M.crystal.emissiveIntensity = 0.12 + Math.sin(t * 1.6) * 0.04 + act * 0.8;
+  ballLight.intensity = 0.12 + act * 1.0 + Math.sin(t * 1.6) * 0.04;
+  ballCore.scale.setScalar(1 + Math.sin(t * 2.3) * 0.15 + act * 0.6);
+  ballCore.rotation.y += dt * (0.5 + act * 6);
+  const fl = 0.85 + Math.sin(t * 13) * 0.06 + Math.sin(t * 23.7) * 0.05 + Math.random() * 0.04;
+  candleLight.intensity = 0.45 * fl;
+  flames.forEach((f, i) => { f.scale.set(0.7, 1.6 * (fl + i * 0.03), 0.7); f.position.x = (i ? 0.145 : -0.145) + Math.sin(t * 9 + i) * 0.0008; });
+
+  updateCamera(dt, t);
+  shadow.update(dt, t, { knob, cardMesh });
   composer.render();
   requestAnimationFrame(tick);
 }
 
 window.addEventListener('resize', () => {
-  frameCamera();
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
+  shadow.setViewport(window.innerHeight, FOV);
+  if (cam.mode === 'orbit') {
+    const p = introPose();
+    camera.position.copy(p.pos);
+    controls.target.copy(p.target);
+  }
 });
 
 tick();
-requestAnimationFrame(() => document.getElementById('loading').classList.add('done'));
 
 // for automated testing
-window.__tarot = { state, startFortune, cards, knob, camera, cardMesh };
+window.__tarot = { state, startFortune, cards, knob, camera, cardMesh, cam, room, shadow };

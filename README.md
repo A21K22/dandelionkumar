@@ -3,9 +3,12 @@
 An interactive 3D fortune-telling machine from the Green Town penny arcade, built for the **Logical-Mathematical** option of the *Dandelion Wine* project. You pull the lever, the witch consults her crystal ball, the fate dial spins, and one of 13 "logical fortunes" comes out of the slot. Each card is one logical bit.
 
 ## How it works
-- **Drag the red knob all the way down** to pull the lever. You can also press Space.
+- Click **enter**. A fluorescent light above the machine flickers on, water drips, and the tube hums.
+- **Insert a coin** (the penny). The camera swings around to face the machine.
+- **Drag the red knob all the way down.** A shadowy hand grips the lever, the room lights stutter, the screen shakes, and the machine's lights come alive while the witch consults her crystal ball.
 - The faster you pull, the farther the **fate dial** spins. Where it stops (I–XIII) decides which card comes out. Cards you've already seen are skipped until all 13 are revealed.
-- **The Deck** button shows all 13 cards, so a teacher can grade every one without pulling the lever 13 times.
+- The shadow hand takes the card from the slot and shows it to you. Each new fortune costs another coin.
+- Scroll to lean in toward the witch. The ✦ button in the corner opens **The Deck**, which shows all 13 cards so a teacher can grade every one.
 - Built with [Three.js](https://threejs.org) and [Vite](https://vitejs.dev). Every model, texture and sound is generated in code, so there are no asset files.
 
 ## Filling in the cards
