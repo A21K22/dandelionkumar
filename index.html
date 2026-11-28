@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Tarot Witch · Dandelion Wine</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔮</text></svg>" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <header class="title">
+    <div class="eyebrow">Green Town Penny Arcade · Summer 1928</div>
+    <h1>The Tarot Witch</h1>
+    <div class="sub">Thirteen logical fortunes from Ray Bradbury’s <em>Dandelion Wine</em></div>
+  </header>
+
+  <div class="hud">
+    <div id="hint" class="hint">Grab the red knob and pull the lever all the way down</div>
+    <div class="row">
+      <span id="counter" class="counter">Fortunes revealed · 0 / 13</span>
+      <button id="deckBtn" class="btn">The Deck</button>
+      <button id="soundBtn" class="btn" aria-label="Toggle sound">Sound: on</button>
+    </div>
+  </div>
+
+  <div id="loading" class="loading"><div>The witch is waking…</div></div>
+
+  <!-- Card reveal -->
+  <div id="cardOverlay" class="overlay" hidden>
+    <div class="card-stage">
+      <div id="card" class="card">
+        <div class="face back"><div class="back-art"></div></div>
+        <div class="face front" id="cardFront"></div>
+      </div>
+    </div>
+    <button id="closeCard" class="btn close">Return the card</button>
+  </div>
+
+  <!-- Deck grid -->
+  <div id="deckOverlay" class="overlay" hidden>
+    <div class="deck-panel">
+      <h2>The Deck</h2>
+      <p class="deck-sub">All thirteen fortunes. Faded cards have not been dealt yet.</p>
+      <div id="deckGrid" class="deck-grid"></div>
+      <button id="closeDeck" class="btn">Close</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
