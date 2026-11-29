@@ -2,6 +2,7 @@ import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/im-fell-english/400.css';
 import '@fontsource/im-fell-english/400-italic.css';
+import '@fontsource/caveat/600.css';
 import './style.css';
 
 import * as THREE from 'three';
@@ -29,7 +30,7 @@ await Promise.all([
 // ───────────────────────── renderer / scene ─────────────────────────
 const canvasEl = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
@@ -420,9 +421,6 @@ for (const sx of [-1, 1]) {
 }
 const candleLight = new THREE.PointLight(0xffa04a, 0.45, 2, 2);
 candleLight.position.set(0, TABLE_TOP + 0.13, TABLE_Z + 0.08);
-candleLight.castShadow = true;
-candleLight.shadow.mapSize.set(512, 512);
-candleLight.shadow.bias = -0.002;
 scene.add(candleLight);
 
 // ───────────────────────── the witch ─────────────────────────
@@ -500,15 +498,11 @@ witchLight.shadow.bias = -0.0006;
 witchLight.shadow.normalBias = 0.01;
 scene.add(witchLight, witchLight.target);
 // warm washes so the room itself glows a dim, dusty yellow
-const washes = [];
-for (const [px, tx] of [[-2.2, -2.0], [2.4, 2.1], [0, 0]]) {
-  const w = new THREE.SpotLight(0xffc860, 0, 10, 0.75, 1, 1.4);
-  w.position.set(px, 2.6, 3.4);
-  w.target.position.set(tx, px === 0 ? 0 : 1.2, px === 0 ? 1.2 : -1.4);
-  scene.add(w, w.target);
-  washes.push(w);
-}
+const wash = new THREE.DirectionalLight(0xffc860, 0);
+wash.position.set(0.5, 2.5, 4);
+scene.add(wash);
 const rim = new THREE.PointLight(0x7a40c0, 0, 5, 2);
+rim.visible = false;
 rim.position.set(-0.9, 2.2, -1.0);
 scene.add(rim);
 const caseTop = new THREE.PointLight(0xffc890, 0, 1.3, 2);
@@ -560,7 +554,7 @@ function updateRoom(dt) {
   fluoro.intensity = 7 * lvl;
   tubeMat.emissiveIntensity = 0.9 * lvl;
   hemi.intensity = 0.15 + 0.7 * lvl;
-  washes.forEach((w, i) => { w.intensity = (i === 2 ? 2.2 : 4.5) * lvl; });
+  wash.intensity = 0.9 * lvl;
   roomFill.intensity = 0.45 * lvl;
   warm.intensity = 4 * lvl;
   witchLight.intensity = 3.2 * lvl;
@@ -585,6 +579,7 @@ const SLOT = (Math.PI * 2) / 13;
 const pennyBtn = document.getElementById('penny');
 
 function showPenny() {
+  document.getElementById('chalk').classList.add('show');
   pennyBtn.hidden = false;
   requestAnimationFrame(() => pennyBtn.classList.add('show'));
   setHint('Insert a coin');

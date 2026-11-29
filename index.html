@@ -17,6 +17,35 @@
     </button>
   </div>
 
+  <!-- chalk notes pointing at the corner buttons -->
+  <svg width="0" height="0" style="position:absolute">
+    <filter id="chalkFx" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="2.2" result="rough"/>
+      <feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="9" result="dust"/>
+      <feColorMatrix in="dust" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -2.2 1.7" result="holes"/>
+      <feComposite in="rough" in2="holes" operator="in"/>
+    </filter>
+  </svg>
+  <div id="chalk" class="chalk">
+    <!-- wide screens: buttons sit at (345,137) deck and (387,137) sound in this 420x170 box -->
+    <svg class="chalk-svg wide" width="420" height="170" viewBox="0 0 420 170">
+      <text x="414" y="34" text-anchor="end" class="t" transform="rotate(3 400 30)">disable music</text>
+      <path d="M398 44 C 404 64, 400 86, 389 112"/><path d="M380 103 L389 114 L396 101"/>
+      <text x="282" y="70" text-anchor="end" class="t" transform="rotate(-4 280 80)">Tired of pulling the lever?</text>
+      <text x="282" y="96" text-anchor="end" class="t" transform="rotate(-4 280 80)">See all the cards.</text>
+      <path d="M288 92 C 310 96, 326 104, 334 122"/><path d="M324 117 L335 125 L338 112"/>
+    </svg>
+    <!-- phones: deck (225,177), sound (267,177) in this 300x210 box -->
+    <svg class="chalk-svg narrow" width="300" height="210" viewBox="0 0 300 210">
+      <text x="294" y="58" text-anchor="end" class="t s" transform="rotate(3 280 55)">disable music</text>
+      <path d="M282 66 C 288 92, 282 124, 270 152"/><path d="M262 143 L270 154 L277 142"/>
+      <text x="206" y="66" text-anchor="end" class="t s" transform="rotate(-4 200 75)">Tired of pulling the lever?</text>
+      <text x="206" y="88" text-anchor="end" class="t s" transform="rotate(-4 200 75)">See all the cards.</text>
+      <path d="M200 98 C 214 112, 220 130, 222 152"/><path d="M214 144 L222 155 L229 144"/>
+    </svg>
+  </div>
+
   <div class="corner">
     <button id="deckBtn" class="icon-btn" title="The Deck" aria-label="The Deck">✦</button>
     <button id="soundBtn" class="icon-btn" title="Sound" aria-label="Toggle sound">♪</button>

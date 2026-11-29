@@ -27,6 +27,16 @@ body.grabbing #scene { cursor: grabbing; }
 .penny-yr { font-size: 8px; letter-spacing: .1em; margin-top: 2px; }
 .penny-fly { position: fixed; z-index: 30; pointer-events: none; }
 
+/* chalk notes */
+.chalk { position: fixed; right: 0; bottom: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 2s ease; }
+.chalk.show { opacity: 1; }
+.chalk-svg { display: block; overflow: visible; filter: url(#chalkFx); }
+.chalk-svg path { fill: none; stroke: rgba(245,240,228,.85); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.chalk-svg .t { font-family: Caveat, 'Comic Sans MS', cursive; font-weight: 600; font-size: 23px; fill: rgba(245,240,228,.9); }
+.chalk-svg .t.s { font-size: 17px; }
+.chalk-svg.narrow { display: none; }
+@media (max-width: 640px) { .chalk-svg.wide { display: none; } .chalk-svg.narrow { display: block; } }
+
 .corner { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 8px; z-index: 5; }
 .icon-btn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(228,184,92,.25); background: rgba(10,5,4,.5); color: rgba(228,184,92,.55); font-size: 15px; cursor: pointer; transition: color .3s, border-color .3s; }
 .icon-btn:hover { color: var(--gold); border-color: rgba(228,184,92,.6); }
