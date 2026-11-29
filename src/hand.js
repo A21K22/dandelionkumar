@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  * side = 1 is a right hand (thumb toward +x), side = -1 mirrors it into a left hand.
  * Returns a Group with setPose(curl, { t, wiggle, spread, thumb }).
  */
-export function buildHand(mat, { scale = 1, side = 1, lengthScale = 1, nailMat = null, nailLength = 0.012, radial = 20, cast = true } = {}) {
+export function buildHand(mat, { scale = 1, side = 1, lengthScale = 1, nailMat = null, nailLength = 0.012, radial = 20, cast = true, knuckles = true } = {}) {
   const hand = new THREE.Group();
   hand.scale.set(side * scale, scale, scale);
 
@@ -70,7 +70,7 @@ export function buildHand(mat, { scale = 1, side = 1, lengthScale = 1, nailMat =
       p.add(j);
       const rr = r * (1 - k * 0.12);
       add(segGeo(rr, l), mat, j);
-      if (k < lens.length - 1) add(new THREE.SphereGeometry(rr * 1.08, radial, 12), mat, j, [0, 0.0005, l]); // knuckle
+      if (knuckles && k < lens.length - 1) add(new THREE.SphereGeometry(rr * 1.08, radial, 12), mat, j, [0, 0.0005, l]); // knuckle
       if (k === lens.length - 1 && nailMat) {
         const nail = new THREE.ConeGeometry(rr * 0.85, nailLength, 12);
         nail.rotateX(Math.PI / 2);
@@ -85,7 +85,7 @@ export function buildHand(mat, { scale = 1, side = 1, lengthScale = 1, nailMat =
   };
 
   fingerDefs.forEach((f, i) => {
-    add(new THREE.SphereGeometry(f.r * 1.15, radial, 12), mat, hand, [f.x, 0.004, f.z - 0.004]); // big knuckle
+    if (knuckles) add(new THREE.SphereGeometry(f.r * 1.15, radial, 12), mat, hand, [f.x, 0.004, f.z - 0.004]); // big knuckle
     chains.push(buildChain(hand, [f.x, 0, f.z], f.len, f.r, (1.5 - i) * 0.06));
   });
 

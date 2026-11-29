@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildHand } from './hand.js';
 import { skinTextures, eyeTextures, fabricBump } from './textures.js';
+import { mergeStatic } from './merge.js';
 
 function rng(seed) {
   let s = seed;
@@ -12,7 +13,7 @@ const G = (x, y, z, cx, cy, cz, sx, sy = sx, sz = sx) =>
 
 /** High-resolution head sculpted from a sphere by vertex displacement. Front is +z. */
 function sculptHead() {
-  const g = new THREE.SphereGeometry(1, 192, 144);
+  const g = new THREE.SphereGeometry(1, 128, 96);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -98,7 +99,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
     lips: new THREE.MeshStandardMaterial({ color: 0x3a1614, roughness: 0.55 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xb8902e, metalness: 1, roughness: 0.35 }),
     eye: new THREE.MeshPhysicalMaterial({ map: eyeT.map, emissiveMap: eyeT.emissive, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.35 }),
-    cornea: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0, transparent: true, opacity: 0.15, clearcoat: 1, depthWrite: false }),
+    cornea: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, transparent: true, opacity: 0.08, clearcoat: 0.6, depthWrite: false }),
   };
 
   const add = (geo, mat, parent = group, pos = [0, 0, 0], opts = {}) => {
@@ -116,7 +117,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
   {
     const prof = [[0.0, 0], [0.2, 0], [0.2, 0.05], [0.18, 0.2], [0.155, 0.32], [0.145, 0.4], [0.14, 0.45], [0.125, 0.5], [0.09, 0.54], [0.04, 0.56], [0, 0.565]]
       .map(([x, y]) => new THREE.Vector2(x, y));
-    const body = new THREE.LatheGeometry(new THREE.SplineCurve(prof).getPoints(60), 160);
+    const body = new THREE.LatheGeometry(new THREE.SplineCurve(prof).getPoints(36), 96);
     const p = body.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -130,7 +131,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
 
     // shawl
     const sprof = [[0.03, 0.605], [0.09, 0.575], [0.15, 0.505], [0.172, 0.43], [0.176, 0.385]].map(([x, y]) => new THREE.Vector2(x, y));
-    const sg = new THREE.LatheGeometry(new THREE.SplineCurve(sprof).getPoints(30), 192);
+    const sg = new THREE.LatheGeometry(new THREE.SplineCurve(sprof).getPoints(20), 112);
     const sp = sg.attributes.position;
     for (let i = 0; i < sp.count; i++) {
       const a = Math.atan2(sp.getZ(i), sp.getX(i));
@@ -190,7 +191,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
       new THREE.Vector3(0, -0.026, 0.09), new THREE.Vector3(0, -0.033, 0.086), new THREE.Vector3(0, -0.035, 0.078),
     ]);
     const prof = (t) => 0.0042 + Math.sin(t * Math.PI) * 0.0022 + Math.exp(-(((t - 0.7) / 0.13) ** 2)) * 0.0022 - t * 0.0012;
-    add(taperedTube(curve, prof, 80, 32), M.skin, head);
+    add(taperedTube(curve, prof, 40, 20), M.skin, head);
     for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.0045, 32, 24), M.skin, head, [s * 0.0062, -0.028, 0.077], { scale: [1, 0.8, 1.3] }); // nostril wings
     add(new THREE.SphereGeometry(0.0022, 20, 16), M.skin, head, [0.0045, -0.012, 0.081]); // wart
   }
@@ -201,7 +202,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
     const eg = new THREE.Group();
     eg.position.set(s * 0.0196, 0.0108, 0.0468);
     head.add(eg);
-    const ball = add(new THREE.SphereGeometry(0.0098, 64, 48), M.eye, eg, [0, 0, 0], { rot: [Math.PI / 2, 0, 0], cast: false });
+    const ball = add(new THREE.SphereGeometry(0.0098, 32, 24), M.eye, eg, [0, 0, 0], { rot: [Math.PI / 2, 0, 0], cast: false });
     add(new THREE.SphereGeometry(0.0101, 48, 32), M.cornea, eg, [0, 0, 0], { cast: false });
     const upper = new THREE.SphereGeometry(0.0106, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.37);
     add(upper, M.skin, eg, [0, 0, 0], { rot: [0.3, 0, s * -0.15] });
@@ -242,7 +243,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
   // long stringy hair
   {
     const strandsA = [], strandsB = [];
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 280; i++) {
       let a = (r() * 2 - 1) * Math.PI;
       if (Math.abs(a) < 1.3) a = Math.sign(a || 1) * (1.3 + r() * 0.5); // keep the face clear
       const sx = Math.sin(a), sz = Math.cos(a);
@@ -260,11 +261,11 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
           sz * out * 0.95 - 0.006 * t + Math.cos(t * 7 + i) * 0.003,
         ));
       }
-      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.0005 + r() * 0.0006, 3, false);
+      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.0005 + r() * 0.0006, 3, false);
       (r() < 0.6 ? strandsA : strandsB).push(geo);
     }
-    add(mergeGeometries(strandsA), M.hairA, head);
-    add(mergeGeometries(strandsB), M.hairB, head);
+    add(mergeGeometries(strandsA), M.hairA, head, [0, 0, 0], { cast: false });
+    add(mergeGeometries(strandsB), M.hairB, head, [0, 0, 0], { cast: false });
   }
 
   // crooked, crumpled hat
@@ -282,7 +283,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
       const t = i / 20, rr = 0.062 + t * 0.105;
       bprof.push(new THREE.Vector2(rr - 0.001, -((rr - 0.062) ** 2) * 2.2 - 0.004));
     }
-    const brim = new THREE.LatheGeometry(bprof, 192);
+    const brim = new THREE.LatheGeometry(bprof, 96);
     const bp = brim.attributes.position;
     for (let i = 0; i < bp.count; i++) {
       const x = bp.getX(i), z = bp.getZ(i), d = Math.hypot(x, z), a = Math.atan2(z, x);
@@ -290,7 +291,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
     }
     brim.computeVertexNormals();
     add(brim, M.hat, hat);
-    const cone = new THREE.ConeGeometry(0.074, 0.27, 128, 80, true);
+    const cone = new THREE.ConeGeometry(0.074, 0.27, 72, 40, true);
     const cp = cone.attributes.position;
     for (let i = 0; i < cp.count; i++) {
       const t = (cp.getY(i) + 0.135) / 0.27;
@@ -302,7 +303,7 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
     }
     cone.computeVertexNormals();
     add(cone, M.hat, hat, [0, 0.133, 0]);
-    add(new THREE.TorusGeometry(0.0735, 0.0075, 16, 128), M.band, hat, [0, 0.012, 0], { rot: [Math.PI / 2, 0, 0] });
+    add(new THREE.TorusGeometry(0.0735, 0.0075, 10, 64), M.band, hat, [0, 0.012, 0], { rot: [Math.PI / 2, 0, 0] });
     const buckle = new THREE.TorusGeometry(0.011, 0.0028, 8, 4);
     add(buckle, M.brass, hat, [0, 0.012, 0.078], { rot: [0, 0, Math.PI / 4], scale: [1, 1.3, 1] });
   }
@@ -314,10 +315,10 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
   const upperArms = [], foreArms = [], hands = [], elbows = [], cuffs = [];
   for (let s = 0; s < 2; s++) {
     add(new THREE.SphereGeometry(0.045, 48, 32), M.velvet, group, SHOULDER[s].toArray());
-    upperArms.push(add(new THREE.CylinderGeometry(0.039, 0.043, 1, 40, 1, true), M.velvet));
-    foreArms.push(add(new THREE.CylinderGeometry(0.044, 0.036, 1, 40, 8, true), sleeveMat)); // bell sleeve
-    elbows.push(add(new THREE.SphereGeometry(0.039, 32, 24), M.velvet));
-    const h = buildHand(M.skin, { scale: 0.56, side: s === 0 ? 1 : -1, lengthScale: 1.2, nailMat: M.nail, nailLength: 0.02, radial: 24 });
+    upperArms.push(add(new THREE.CylinderGeometry(0.039, 0.043, 1, 24, 1, true), M.velvet));
+    foreArms.push(add(new THREE.CylinderGeometry(0.044, 0.036, 1, 24, 1, true), sleeveMat)); // bell sleeve
+    elbows.push(add(new THREE.SphereGeometry(0.039, 20, 14), M.velvet));
+    const h = buildHand(M.skin, { scale: 0.56, side: s === 0 ? 1 : -1, lengthScale: 1.2, nailMat: M.nail, nailLength: 0.02, radial: 10, cast: false, knuckles: false });
     group.add(h);
     hands.push(h);
   }
@@ -360,6 +361,12 @@ export function buildWitch(scene, { CASE_Y0, WZ, BALL }) {
       h.setPose(0.42 + act * 0.1, { t: t * (1 + act * 4), wiggle: 0.12 + act * 0.25, spread: 0.6 + act, thumbCurl: 0.25 });
     }
   }
+
+  // batch the parts that don't move relative to each other
+  for (const a of [...upperArms, ...foreArms, ...elbows]) a.userData.dynamic = true;
+  mergeStatic(head);
+  mergeStatic(group);
+  head.traverse((o) => { if (o.isGroup && o !== head) mergeStatic(o); });
 
   return { group, head, update, materials: M };
 }

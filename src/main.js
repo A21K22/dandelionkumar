@@ -19,6 +19,7 @@ import { sfx } from './audio.js';
 import { initUI, showCard, setHint, isOverlayOpen, seenCards } from './ui.js';
 import { buildWitch } from './witch.js';
 import { createShadowHand } from './shadowHand.js';
+import { mergeStatic } from './merge.js';
 import * as T from './textures.js';
 
 await Promise.all([
@@ -36,6 +37,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; // shadows refresh every other frame (see tick)
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020101);
@@ -130,10 +132,10 @@ const M = {
   pupil: new THREE.MeshStandardMaterial({ color: 0x0a0a0a, emissive: 0x39ff9a, emissiveIntensity: 0, roughness: 0.2 }),
   nail: new THREE.MeshStandardMaterial({ color: 0x1a1208, roughness: 0.3, metalness: 0.2 }),
   crystal: new THREE.MeshPhysicalMaterial({
-    color: 0xd9ccff, roughness: 0, transmission: 1, thickness: 0.12, ior: 1.45,
-    emissive: 0x6a2cff, emissiveIntensity: 0.25, attenuationColor: new THREE.Color(0x9a7aff), attenuationDistance: 0.4,
+    color: 0x6a48c8, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.62,
+    emissive: 0x4a18c0, emissiveIntensity: 0.25, envMapIntensity: 0.7, specularIntensity: 0.6,
   }),
-  wax: new THREE.MeshPhysicalMaterial({ color: 0xeadfc4, roughness: 0.6, transmission: 0.2, thickness: 0.02 }),
+  wax: new THREE.MeshStandardMaterial({ color: 0xeadfc4, roughness: 0.6, emissive: 0x3a2a10, emissiveIntensity: 0.3 }),
   flame: new THREE.MeshBasicMaterial({ color: 0xffc36a }),
   bulbOn: new THREE.MeshStandardMaterial({ color: 0x4a3c28, emissive: 0xffc860, emissiveIntensity: 0, roughness: 0.2 }),
 };
@@ -356,6 +358,7 @@ for (const sx of [-1, 1]) {
 
 // marquee bulbs
 const bulbs = [];
+const bulbPhase = [M.bulbOn.clone(), M.bulbOn.clone(), M.bulbOn.clone()];
 {
   const bulbGeo = new THREE.SphereGeometry(0.011, 16, 12);
   const pts = [];
@@ -365,7 +368,7 @@ const bulbs = [];
   for (let i = 12; i >= 0; i--) pts.push([l + (r - l) * (i / 12), bot]);
   for (let i = 2; i >= 1; i--) pts.push([l, top - (top - bot) * (i / 3)]);
   pts.forEach(([x, y]) => {
-    const mat = M.bulbOn.clone();
+    const mat = bulbPhase[bulbs.length % 3];
     const b = mesh(bulbGeo, mat, [x, y, 0.36], { cast: false });
     mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.008, 12), M.brassDark, [x, y, 0.352], { rot: [Math.PI / 2, 0, 0], cast: false });
     bulbs.push(b);
@@ -579,7 +582,6 @@ const SLOT = (Math.PI * 2) / 13;
 const pennyBtn = document.getElementById('penny');
 
 function showPenny() {
-  document.getElementById('chalk').classList.add('show');
   pennyBtn.hidden = false;
   requestAnimationFrame(() => pennyBtn.classList.add('show'));
   setHint('Insert a coin');
@@ -822,6 +824,7 @@ function takeCard() {
 }
 
 function onCardClosed() {
+  document.getElementById('chalk').classList.add('show'); // the hints appear once the first card has been returned
   state.phase = 'cooldown';
   state.mlTarget = 0;
   cardMesh.position.set(0, SLOT_Y, FRONT - 0.12);
@@ -927,11 +930,14 @@ function updateDrips(dt) {
   }
 }
 
+let frameNo = 0;
 function tick() {
   timer.update();
   const dt = Math.min(timer.getDelta(), DT_CAP);
   const t = timer.getElapsed();
 
+  frameNo++;
+  if (frameNo % 2 === 0) renderer.shadowMap.needsUpdate = true;
   updateRoom(dt);
   updateDrips(dt);
   updateCoin(dt);
@@ -979,9 +985,9 @@ function tick() {
   state.ml += (state.mlTarget - state.ml) * Math.min(1, dt * (state.mlTarget > state.ml ? 6 : 1.5));
   const ml = state.ml;
   const speed = 4 + act * 16;
-  bulbs.forEach((b, i) => {
-    const on = Math.floor(t * speed + i) % 3 === 0;
-    b.material.emissiveIntensity = ml * (on ? 7 : 0.8);
+  bulbPhase.forEach((m, k) => {
+    const on = ((Math.floor(t * speed) + k) % 3 + 3) % 3 === 0;
+    m.emissiveIntensity = ml * (on ? 7 : 0.8);
   });
   marquee.emissiveIntensity = ml * 0.55;
   marqueeGlow.intensity = ml * 0.9;
@@ -1019,5 +1025,9 @@ window.addEventListener('resize', () => {
 
 tick();
 
+// ───────────────────────── batching ─────────────────────────
+for (const o of [needle, drop, ...flames, ...splashes, cardMesh]) o.userData.dynamic = true;
+mergeStatic(scene);
+
 // for automated testing
-window.__tarot = { coinAnim, state, startFortune, cards, knob, camera, cardMesh, cam, room, shadow };
+window.__tarot = { renderer, composer, scene, M, witch, coinAnim, state, startFortune, cards, knob, camera, cardMesh, cam, room, shadow };
