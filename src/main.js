@@ -252,7 +252,7 @@ mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 20), M.brassDark, [-0.22, 0
 // fortune dial (right)
 const DIAL_POS = new THREE.Vector3(0.22, 0.64, FRONT + 0.016);
 mesh(new THREE.TorusGeometry(0.072, 0.008, 12, 64), M.brass, DIAL_POS.toArray());
-mesh(new THREE.CircleGeometry(0.068, 64), new THREE.MeshStandardMaterial({ map: T.dialTexture(), roughness: 0.5 }),
+mesh(new THREE.CircleGeometry(0.068, 64), new THREE.MeshStandardMaterial({ map: T.dialTexture(cards.map((c) => c.numeral)), roughness: 0.5 }),
   [DIAL_POS.x, DIAL_POS.y, DIAL_POS.z - 0.002], { cast: false });
 const needleGeo = new THREE.BoxGeometry(0.005, 0.056, 0.002);
 needleGeo.translate(0, 0.024, 0);
@@ -578,7 +578,8 @@ const state = {
   dial: 0, dialFrom: 0, dialTo: 0, dialLastSlot: 0,
   chosen: 0, hoverLever: false,
 };
-const SLOT = (Math.PI * 2) / 13;
+const N_CARDS = cards.length;
+const SLOT = (Math.PI * 2) / N_CARDS;
 const pennyBtn = document.getElementById('penny');
 
 function showPenny() {
@@ -780,11 +781,11 @@ function startFortune(pullSpeed) {
   const speed = THREE.MathUtils.clamp(pullSpeed, 0, 14);
   const turns = 1.6 + speed * 0.22;
   const natural = state.dial + turns * Math.PI * 2;
-  const natIdx = ((Math.round(natural / SLOT) % 13) + 13) % 13;
+  const natIdx = ((Math.round(natural / SLOT) % N_CARDS) + N_CARDS) % N_CARDS;
   let chosen = natIdx;
-  if (seenCards.size < 13) {
-    for (let k = 0; k < 13; k++) {
-      const idx = (natIdx + k) % 13;
+  if (seenCards.size < N_CARDS) {
+    for (let k = 0; k < N_CARDS; k++) {
+      const idx = (natIdx + k) % N_CARDS;
       if (!seenCards.has(idx)) { chosen = idx; break; }
     }
   }

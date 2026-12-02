@@ -152,7 +152,8 @@ export function plateTexture() {
 
 /** Fortune dial face with numerals I–XIII. */
 export const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
-export function dialTexture() {
+export function dialTexture(numerals = NUMERALS) {
+  const N = numerals.length;
   const [c, g] = canvas(512, 512);
   const cx = 256;
   const grd = g.createRadialGradient(cx, cx, 20, cx, cx, 250);
@@ -166,15 +167,15 @@ export function dialTexture() {
   g.beginPath(); g.arc(cx, cx, 170, 0, Math.PI * 2); g.stroke();
   g.fillStyle = '#3b1d08';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '600 34px Cinzel, Georgia, serif';
-  NUMERALS.forEach((n, i) => {
-    const a = (i / 13) * Math.PI * 2 - Math.PI / 2;
+  g.font = `600 ${Math.round(Math.min(34, 440 / N))}px Cinzel, Georgia, serif`;
+  numerals.forEach((n, i) => {
+    const a = (i / N) * Math.PI * 2 - Math.PI / 2;
     g.save();
     g.translate(cx + Math.cos(a) * 203, cx + Math.sin(a) * 203);
     g.rotate(a + Math.PI / 2);
     g.fillText(n, 0, 0);
     g.restore();
-    const b = a + Math.PI / 13;
+    const b = a + Math.PI / N;
     g.beginPath();
     g.moveTo(cx + Math.cos(b) * 172, cx + Math.sin(b) * 172);
     g.lineTo(cx + Math.cos(b) * 234, cx + Math.sin(b) * 234);

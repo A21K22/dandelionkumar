@@ -72,6 +72,57 @@ function loop() {
   raf = requestAnimationFrame(loop);
 }
 
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// **text** becomes bold
+const rich = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+function parasHTML(list = []) {
+  let html = '', inList = false;
+  for (const line of list) {
+    if (line.startsWith('= ')) {
+      if (inList) { html += '</ul>'; inList = false; }
+      const [eq, cap] = line.slice(2).split('|');
+      html += `<div class="eq"><div class="eq-f">${esc(eq)}</div>${cap ? `<div class="eq-c">${esc(cap)}</div>` : ''}</div>`;
+      continue;
+    }
+    if (line.startsWith('• ')) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${rich(line.slice(2))}</li>`;
+    } else {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<p>${rich(line)}</p>`;
+    }
+  }
+  return html + (inList ? '</ul>' : '');
+}
+
+function barsHTML(b) {
+  if (!b) return '';
+  const max = Math.max(...b.rows.map((r) => r.value));
+  return `<figure class="bars">
+    ${b.rows.map((r) => `<div class="bar-row"><span class="bar-label">${esc(r.label)}</span>
+      <span class="bar-track"><span class="bar-fill" style="--w:${(r.value / max) * 100}%"></span></span>
+      <span class="bar-val">${esc(r.value.toLocaleString('en-US', { minimumFractionDigits: b.trim ? 0 : (b.decimals ?? 1), maximumFractionDigits: b.decimals ?? 1 }))}${b.unit ? ' ' + esc(b.unit) : ''}</span></div>`).join('')}
+    <figcaption>${esc(b.caption)}</figcaption></figure>`;
+}
+
+/** Each card's explanation, written in cards.js under `explore`. A card without one gets a blank page. */
+function renderContent(card) {
+  const el = $('exploreContent');
+  el.scrollTop = 0;
+  const x = card.explore;
+  if (!x) { el.innerHTML = ''; return; }
+  el.innerHTML = `<article class="ex">
+    <div class="ex-kicker">${esc(card.numeral)} · ${esc(card.name)}</div>
+    <h1>${esc(card.title)}</h1>
+    ${x.sections.map((sec, i) => `<section>
+      <h2><span class="ex-num">${i + 1}</span>${esc(sec.heading)}</h2>
+      ${parasHTML(sec.paras)}${barsHTML(sec.bars)}${parasHTML(sec.paras2)}
+    </section>`).join('')}
+    ${x.sources ? `<section class="ex-sources"><h3>Sources</h3><ol>${x.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a></li>`).join('')}</ol></section>` : ''}
+  </article>`;
+}
+
 let from = null; // where the emblem was on the card, to zoom back into
 let busy = false;
 
@@ -83,6 +134,7 @@ export function openExplore(card, emblemEl) {
   if (!gl) { initGL(canvas); t0 = performance.now(); }
   resize(canvas);
   $('exploreIcon').innerHTML = iconHTML(card.glyph);
+  renderContent(card);
   layer.hidden = false;
   cancelAnimationFrame(raf);
   loop();
@@ -109,6 +161,7 @@ export function openExplore(card, emblemEl) {
     { transform: 'translate(0, 0) scale(1)' },
   ], { duration: dur + 150, easing: ease, fill: 'forwards' });
   $('exploreBack').animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { duration: dur + 400, fill: 'forwards' });
+  $('exploreContent').animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 0, transform: 'translateY(24px)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: dur + 700, easing: 'ease-out', fill: 'forwards' });
   setTimeout(() => { busy = false; }, dur + 150);
 }
 
@@ -126,6 +179,8 @@ export function closeExplore() {
   const ir = icon.getBoundingClientRect();
   const icx = ir.left + ir.width / 2, icy = ir.top + ir.height / 2;
   $('exploreBack').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+  $('exploreContent').getAnimations().forEach((a) => a.cancel());
+  $('exploreContent').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
   icon.animate([
     { transform: 'translate(0, 0) scale(1)' },
     { transform: `translate(${cx - icx}px, ${cy - icy}px) scale(${iconSize / ir.width})` },
@@ -138,6 +193,7 @@ export function closeExplore() {
     cancelAnimationFrame(raf);
     layer.getAnimations().forEach((a) => a.cancel());
     icon.getAnimations().forEach((a) => a.cancel());
+    $('exploreContent').getAnimations().forEach((a) => a.cancel());
     busy = false;
   };
 }
